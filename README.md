@@ -117,18 +117,14 @@ and the three JSON classes so their keys can remain in scalar registers.
 
 ## Project Layout
 
-- `src/applications.h`: common workload API;
-- `src/keysets.c`: shared character/value sets;
-- `src/reference.c`: scalar reference implementation;
-- `src/rvv_without_zvmatch.c`: ordinary RVV comparison;
-- `src/rvv_with_zvmatch.c`: Zvmatch implementation, choosing `.vs` or `.vx`;
-- `src/rvv_with_zvmatch_vx.c`: Zvmatch implementation using only `.vx`;
-- `src/run.c`: deterministic validation driver and short-input boundary tests;
-- `src/workloads.h`, `src/search.c`, `src/json_bitmaps.c`, and
-  `src/intersection.c`: additional SIG Vector benchmark kernels;
+- `src/workloads/*/kernel.c`: workload key sets and implementations for
+  scalar C, plain RVV, and the Zvmatch forms;
 - `src/workloads/*/bench/`: one source file per microbenchmark, named after its CLI case;
-- `src/bench/cases.def`: microbenchmark registration and output order;
-- `src/bench/bench.c` and `src/bench/fixtures.c`: common driver and shared input generators;
+- `src/bench/`: common benchmark driver, fixtures, and case registry;
+- `src/run.c`: deterministic validation driver and short-input boundary tests;
+- `src/workloads.h`: kernel interfaces;
+- `src/classification.h`, `src/search_bytes.h`, `src/json_bitmap.h`, and
+  `src/zvmatch_keys.h`: helpers used by multiple workloads;
 - `cmake/riscv64-toolchain.cmake`: environment-driven cross-compilation;
 - `scripts/run-qemu.sh`: multi-VLEN execution and feature-gate test;
 - `scripts/run-benchmarks.sh`: timing and cross-implementation result checks;

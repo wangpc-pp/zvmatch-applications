@@ -1,7 +1,7 @@
 #ifndef ZVMATCH_FOLLY_HASH_TAGS_FIXTURE_H
 #define ZVMATCH_FOLLY_HASH_TAGS_FIXTURE_H
 
-#include "fixtures.h"
+#include "bench.h"
 
 static inline void fill_tags(uint8_t *tags, size_t count) {
   for (size_t i = 0; i < count; ++i)

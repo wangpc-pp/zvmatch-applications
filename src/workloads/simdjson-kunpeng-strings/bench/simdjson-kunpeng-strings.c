@@ -1,5 +1,4 @@
 #include "bench.h"
-#include "fixtures.h"
 #include "workloads.h"
 
 enum { ELEMENTS = APPLICATION_COUNT, BITMAP_BYTES = (ELEMENTS + 7) / 8 };

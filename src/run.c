@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "applications.h"
+#include "workloads.h"
 
 #define ARRAY_SIZE(array) (sizeof(array) / sizeof((array)[0]))
 

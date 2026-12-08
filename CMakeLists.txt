@@ -11,13 +11,26 @@ option(ZVMATCH_APPLICATIONS_STATIC_LINK
 
 file(GLOB benchmark_cases CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/src/workloads/*/bench/*.c")
+file(GLOB workload_kernels CONFIGURE_DEPENDS
+     "${CMAKE_CURRENT_SOURCE_DIR}/src/workloads/*/kernel.c")
+
+set(application_kernels
+    src/workloads/csv/kernel.c
+    src/workloads/database-in/kernel.c
+    src/workloads/http/kernel.c
+    src/workloads/image-palette/kernel.c
+    src/workloads/json/kernel.c
+    src/workloads/network-ports/kernel.c
+    src/workloads/tokenizer-ascii/kernel.c
+    src/workloads/tokenizer-split/kernel.c
+    src/workloads/tokenizer-unicode/kernel.c)
 
 set_source_files_properties(
-  src/run.c src/bench/bench.c src/bench/fixtures.c ${benchmark_cases}
+  src/run.c src/bench/bench.c ${benchmark_cases}
   PROPERTIES COMPILE_OPTIONS "-fno-vectorize;-fno-slp-vectorize")
 
-function(add_application_runner target driver implementation march)
-  add_executable(${target} ${driver} src/keysets.c src/${implementation} ${ARGN})
+function(add_application_runner target driver march)
+  add_executable(${target} ${driver} ${ARGN})
   target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
   target_compile_options(
     ${target}
@@ -39,20 +52,20 @@ function(add_application_runner target driver implementation march)
   endif()
 endfunction()
 
-function(add_application_variant name implementation march)
-  add_application_runner(run-${name} src/run.c ${implementation} ${march})
+function(add_application_variant name march)
+  add_application_runner(run-${name} src/run.c ${march} ${application_kernels})
   add_application_runner(
-    bench-${name} src/bench/bench.c ${implementation} ${march}
-    src/bench/fixtures.c ${benchmark_cases}
-    src/search.c src/json_bitmaps.c src/intersection.c)
+    bench-${name} src/bench/bench.c ${march}
+    ${benchmark_cases} ${workload_kernels})
   target_include_directories(bench-${name} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/bench")
 endfunction()
 
-add_application_variant(scalar reference.c rv64gc)
-add_application_variant(rvv rvv_without_zvmatch.c rv64gcv)
-add_application_variant(zvmatch rvv_with_zvmatch.c rv64gcv_zvmatch0p1)
-add_application_variant(zvmatch-vx rvv_with_zvmatch_vx.c rv64gcv_zvmatch0p1)
-add_application_variant(zvmatch-vs rvv_with_zvmatch.c rv64gcv_zvmatch0p1)
+add_application_variant(scalar rv64gc)
+add_application_variant(rvv rv64gcv)
+add_application_variant(zvmatch rv64gcv_zvmatch0p1)
+add_application_variant(zvmatch-vx rv64gcv_zvmatch0p1)
+add_application_variant(zvmatch-vs rv64gcv_zvmatch0p1)
+target_compile_definitions(run-zvmatch-vx PRIVATE ZVMATCH_VX_ONLY)
 target_compile_definitions(bench-zvmatch-vx PRIVATE ZVMATCH_VX_ONLY)
 target_compile_definitions(run-zvmatch-vs PRIVATE ZVMATCH_VS_ONLY)
 target_compile_definitions(bench-zvmatch-vs PRIVATE ZVMATCH_VS_ONLY)

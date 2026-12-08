@@ -3,7 +3,7 @@
 
 #include <stdbool.h>
 
-#include "fixtures.h"
+#include "bench.h"
 
 static inline void fill_arm_search(uint8_t *input, size_t count,
                                    uint8_t keys[8], bool include_hits) {

@@ -8,20 +8,78 @@
 #include <string.h>
 #include <time.h>
 
-#include "applications.h"
 #include "bench.h"
+#include "workloads.h"
 
 enum { ELEMENTS_PER_BATCH = 1024 * 1024 };
 
-#define BENCHMARK_CASE(name) extern const struct benchmark benchmark_##name;
-#include "cases.def"
-#undef BENCHMARK_CASE
+#define BENCHMARK_CASES(CASE)                                                  \
+  CASE(tokenizer_ascii)                                                        \
+  CASE(tokenizer_unicode)                                                      \
+  CASE(tokenizer_split_ascii)                                                  \
+  CASE(tokenizer_split_chinese)                                                \
+  CASE(tokenizer_split_mixed)                                                  \
+  CASE(csv)                                                                    \
+  CASE(json)                                                                   \
+  CASE(http)                                                                   \
+  CASE(database_in)                                                            \
+  CASE(image_palette)                                                          \
+  CASE(network_ports)                                                          \
+  CASE(sonic_whitespace)                                                       \
+  CASE(sonic_decimal)                                                          \
+  CASE(simdjson_stage1)                                                        \
+  CASE(simdjson_kunpeng_classifier)                                            \
+  CASE(simdjson_kunpeng_strings)                                               \
+  CASE(lemire_classifier)                                                      \
+  CASE(stl_first_of_4x14)                                                      \
+  CASE(stl_first_of_4x204)                                                     \
+  CASE(stl_first_of_7x6112)                                                    \
+  CASE(stl_first_of_11x2022)                                                   \
+  CASE(stl_first_of_u16)                                                       \
+  CASE(folly_first_of)                                                         \
+  CASE(folly_first_not_of)                                                     \
+  CASE(folly_chm_tag_miss)                                                     \
+  CASE(folly_f14_tag_miss)                                                     \
+  CASE(folly_f14_candidate)                                                    \
+  CASE(simsimd_128x128)                                                        \
+  CASE(simsimd_128x1024)                                                       \
+  CASE(simsimd_1024x1024)                                                      \
+  CASE(simsimd_1024x8192)                                                      \
+  CASE(simsimd_partial_block)                                                  \
+  CASE(arm_any_miss)                                                           \
+  CASE(arm_any_1pct)
+
+#define DECLARE_CASE(name) extern const struct benchmark benchmark_##name;
+BENCHMARK_CASES(DECLARE_CASE)
+#undef DECLARE_CASE
 
 static const struct benchmark *const benchmarks[] = {
-#define BENCHMARK_CASE(name) &benchmark_##name,
-#include "cases.def"
-#undef BENCHMARK_CASE
+#define ADD_CASE(name) &benchmark_##name,
+    BENCHMARK_CASES(ADD_CASE)
+#undef ADD_CASE
 };
+#undef BENCHMARK_CASES
+
+void repeat_text(uint8_t *input, size_t count, const char *sample) {
+  size_t length = strlen(sample);
+  for (size_t i = 0; i < count;) {
+    size_t chunk = count - i < length ? count - i : length;
+    memcpy(input + i, sample, chunk);
+    i += chunk;
+  }
+}
+
+void fill_json(uint8_t *input, size_t count) {
+  repeat_text(input, count,
+              "{\n\t\"keys\": [8, 16], \"value\": \"quote: \\\"\"}\r\n");
+}
+
+void fill_halfwords(uint16_t *input, size_t count, const uint16_t *keys,
+                    size_t key_count) {
+  uint32_t random = UINT32_C(0x13579bdf);
+  for (size_t i = 0; i < count; ++i)
+    input[i] = i % 17 == 0 ? keys[i / 17 % key_count] : next_random(&random);
+}
 
 static uint64_t hash_element(uint64_t hash, uint64_t value) {
   return (hash ^ value) * UINT64_C(1099511628211);

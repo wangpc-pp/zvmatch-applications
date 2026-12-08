@@ -1,7 +1,7 @@
 #ifndef ZVMATCH_STL_FIRST_OF_FIXTURE_H
 #define ZVMATCH_STL_FIRST_OF_FIXTURE_H
 
-#include "fixtures.h"
+#include "bench.h"
 
 static inline void fill_stl_bytes(uint8_t *input, size_t count, uint8_t *keys,
                                   size_t key_count) {

@@ -1,5 +1,4 @@
 #include "bench.h"
-#include "fixtures.h"
 #include "workloads.h"
 
 enum { ELEMENTS = 1024 * 1024, BITMAP_BYTES = (ELEMENTS + 7) / 8 };

@@ -3,7 +3,7 @@
 
 #include <stdbool.h>
 
-#include "fixtures.h"
+#include "bench.h"
 
 static inline void fill_intersection(uint16_t *a, size_t a_count, uint16_t *b,
                                      size_t b_count, size_t hits) {
