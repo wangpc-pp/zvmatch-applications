@@ -126,9 +126,9 @@ and the three JSON classes so their keys can remain in scalar registers.
 - `src/run.c`: deterministic validation driver and short-input boundary tests;
 - `src/workloads.h`, `src/search.c`, `src/json_bitmaps.c`, and
   `src/intersection.c`: additional SIG Vector benchmark kernels;
-- `bench/cases/`: one source file per microbenchmark, named after its CLI case;
-- `bench/cases.def`: microbenchmark registration and output order;
-- `bench/bench.c` and `bench/fixtures.c`: common driver and shared input generators;
+- `src/workloads/*/bench/`: one source file per microbenchmark, named after its CLI case;
+- `src/bench/cases.def`: microbenchmark registration and output order;
+- `src/bench/bench.c` and `src/bench/fixtures.c`: common driver and shared input generators;
 - `cmake/riscv64-toolchain.cmake`: environment-driven cross-compilation;
 - `scripts/run-qemu.sh`: multi-VLEN execution and feature-gate test;
 - `scripts/run-benchmarks.sh`: timing and cross-implementation result checks;

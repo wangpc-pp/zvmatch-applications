@@ -1,0 +1,21 @@
+#include "bench.h"
+#include "fixture.h"
+#include "workloads.h"
+
+enum { ELEMENTS = 14, KEY_COUNT = 4 };
+
+static uint8_t input[ELEMENTS];
+static uint8_t keys[KEY_COUNT];
+
+static void prepare(void) { fill_stl_bytes(input, ELEMENTS, keys, KEY_COUNT); }
+
+static uint64_t run(void) {
+  return stl_find_first_u8(input, ELEMENTS, keys, KEY_COUNT);
+}
+
+const struct benchmark benchmark_stl_first_of_4x14 = {
+    .name = "stl-first-of-4x14",
+    .count = ELEMENTS,
+    .prepare = prepare,
+    .run = run,
+};

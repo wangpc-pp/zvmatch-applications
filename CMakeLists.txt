@@ -10,10 +10,10 @@ option(ZVMATCH_APPLICATIONS_STATIC_LINK
        "Link the RISC-V test executables statically" ON)
 
 file(GLOB benchmark_cases CONFIGURE_DEPENDS
-     "${CMAKE_CURRENT_SOURCE_DIR}/bench/cases/*.c")
+     "${CMAKE_CURRENT_SOURCE_DIR}/src/workloads/*/bench/*.c")
 
 set_source_files_properties(
-  src/run.c bench/bench.c bench/fixtures.c ${benchmark_cases}
+  src/run.c src/bench/bench.c src/bench/fixtures.c ${benchmark_cases}
   PROPERTIES COMPILE_OPTIONS "-fno-vectorize;-fno-slp-vectorize")
 
 function(add_application_runner target driver implementation march)
@@ -42,10 +42,10 @@ endfunction()
 function(add_application_variant name implementation march)
   add_application_runner(run-${name} src/run.c ${implementation} ${march})
   add_application_runner(
-    bench-${name} bench/bench.c ${implementation} ${march}
-    bench/fixtures.c ${benchmark_cases}
+    bench-${name} src/bench/bench.c ${implementation} ${march}
+    src/bench/fixtures.c ${benchmark_cases}
     src/search.c src/json_bitmaps.c src/intersection.c)
-  target_include_directories(bench-${name} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/bench")
+  target_include_directories(bench-${name} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/bench")
 endfunction()
 
 add_application_variant(scalar reference.c rv64gc)
