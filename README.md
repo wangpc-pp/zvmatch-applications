@@ -58,7 +58,7 @@ without quote-state propagation.
 
 Zvmatch requires `Zve32x` and `Zvl128b` and defines both instructions for
 SEW=8 and SEW=16. Each active query element sets its mask bit when its bit
-pattern equals any packed key. [Zvmatch 0.1 draft, c22343f](https://github.com/wangpc-pp/riscv-isa-manual/blob/c22343f957cca709a3cf09f11c76a3008c4febf2/src/unpriv/zvmatch.adoc)
+pattern equals any packed key. [Zvmatch 0.1 draft](https://github.com/wangpc-pp/riscv-isa-manual/blob/main-zvmatch/src/unpriv/zvmatch.adoc)
 
 - `vmmatch.vx` reads `XLEN / SEW` packed keys from `rs1`: eight byte keys
   or four halfword keys on RV64.
@@ -156,55 +156,57 @@ workload kernels.
 
 ## Instruction Counts
 
-These are total guest instruction counts at VLEN=128 with the default
-iteration count. They include startup, input preparation, and reporting,
-and describe QEMU TCG execution rather than hardware throughput.
+Average guest instructions per timed-loop iteration at VLEN=128. Each
+value comes from runs with 1 and 1+K iterations, where K is chosen per
+case to keep the difference above startup noise, so startup, input
+preparation, and reporting cancel out. The counts describe QEMU TCG
+execution rather than hardware throughput.
 
-| Case | Elem | Iters | RV scalar | RVV | Zvmatch | `.vx` | `.vs` | Arm scalar | NEON | SVE2 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `tokenizer-ascii` | 4099 | 255 | 162945974 | 3413433 | 370476 | 436658 | 370347 | 191543298 | 17787361 | 936084 |
-| `tokenizer-unicode` | 4099 | 255 | 12574225 | 2182142 | 754136 | 953525 | 754044 | 14735592 | 4023031 | 2034169 |
-| `tokenizer-split-ascii` | 4099 | 255 | 10725093 | 550634 | 300614 | 300579 | 301859 | 11221300 | 1472788 | 668659 |
-| `tokenizer-split-chinese` | 4099 | 255 | 10648476 | 550681 | 300662 | 300671 | 301917 | 11659601 | 1473292 | 669163 |
-| `tokenizer-split-mixed` | 4099 | 255 | 10706944 | 551306 | 301290 | 301329 | 302575 | 11380103 | 1473394 | 669206 |
-| `csv` | 4099 | 255 | 10649515 | 417660 | 301654 | 301599 | 302916 | 10635130 | 1010720 | 670351 |
-| `json` | 4099 | 255 | 17117770 | 719293 | 402836 | 402713 | 406402 | 15541521 | 3179693 | 1069994 |
-| `http` | 4099 | 255 | 10648381 | 550982 | 300898 | 300904 | 302214 | 10634523 | 1406958 | 668686 |
-| `database-in` | 4099 | 255 | 13682301 | 1310719 | 616542 | 681872 | 616520 | 17788499 | 3892335 | 1512019 |
-| `image-palette` | 4099 | 255 | 14351940 | 857025 | 336904 | 370150 | 336947 | 10658554 | 2619733 | 691371 |
-| `network-ports` | 4099 | 255 | 11734040 | 779963 | 548699 | 548701 | 549913 | 12666906 | 1918628 | 1248713 |
-| `sonic-whitespace` | 257 | 4080 | 4382188 | 655399 | 586058 | 586060 | 606435 | 4364041 | 1262570 | 466807 |
-| `sonic-decimal` | 21 | 49932 | 13456062 | 9260780 | 9560339 | 9510453 | 9560349 | 12498137 | 9751294 | 7054950 |
-| `simdjson-stage1` | 4099 | 255 | 18231075 | 1522675 | 1325018 | 1324987 | 1326334 | 14237836 | 2900076 | 1395380 |
-| `simdjson-kunpeng-classifier` | 4099 | 255 | 18231055 | 1522756 | 1192997 | 1193025 | 1195294 | 14237802 | 2899594 | 1264553 |
-| `simdjson-kunpeng-strings` | 4099 | 255 | 15491543 | 1192509 | 1192485 | 1193922 | 1193354 | 10098134 | 2569079 | 1193628 |
-| `lemire-classifier` | 1048576 | 4 | 107550376 | 25289647 | 23323593 | 23323460 | 23323564 | 85661348 | 26460149 | 18268146 |
-| `stl-first-of-4x14` | 14 | 74898 | 16526875 | 3867929 | 6189827 | 6040001 | 2669479 | 16517081 | 7454192 | 5282123 |
-| `stl-first-of-4x204` | 204 | 5140 | 13949381 | 1337372 | 879859 | 869556 | 607334 | 13939632 | 1842616 | 685893 |
-| `stl-first-of-7x6112` | 6112 | 171 | 21715195 | 1676731 | 529597 | 529191 | 488589 | 21705050 | 2034614 | 386885 |
-| `stl-first-of-11x2022` | 2022 | 518 | 32179407 | 2335576 | 546086 | 659710 | 477992 | 32169497 | 2704018 | 390230 |
-| `stl-first-of-u16` | 255 | 4112 | 19649493 | 2970267 | 1090656 | 1374505 | 946602 | 19113367 | 3907658 | 810571 |
-| `folly-first-of` | 129 | 8128 | 3392605 | 724804 | 643536 | 643499 | 684144 | 4414511 | 1341801 | 593916 |
-| `folly-first-not-of` | 129 | 8128 | 4441425 | 758115 | 684845 | 684882 | 725460 | 4415396 | 1521240 | 586402 |
-| `folly-chm-tag-miss` | 16 | 65536 | 6284427 | 1171614 | 1171546 | 1499227 | 1302653 | 7388801 | 2800936 | 1162681 |
-| `folly-f14-tag-miss` | 14 | 74898 | 6415460 | 1321382 | 1321388 | 1695794 | 1471121 | 7529184 | 5581742 | 1312446 |
-| `folly-f14-candidate` | 12 | 87381 | 7551449 | 3356162 | 3356155 | 3793000 | 3530827 | 7978589 | 9114446 | 4133763 |
-| `simsimd-128x128` | 128 | 8192 | 35716244 | 13381047 | 8547052 | 14331312 | 8547054 | 33690762 | 11275023 | 7514422 |
-| `simsimd-128x1024` | 128 | 8192 | 158853554 | 81535279 | 43667128 | 88908880 | 43667198 | 149577442 | 68540675 | 39086842 |
-| `simsimd-1024x1024` | 1024 | 1024 | 26914897 | 9993062 | 5270819 | 10915503 | 5270892 | 25337716 | 8304252 | 4619408 |
-| `simsimd-1024x8192` | 1024 | 1024 | 143714765 | 81763689 | 43848974 | 89114997 | 43848903 | 135270148 | 68535376 | 39135333 |
-| `simsimd-partial-block` | 129 | 8128 | 156371486 | 79941402 | 42946356 | 87143664 | 42946301 | 147240873 | 67421874 | 38433897 |
-| `arm-any-miss` | 65536 | 16 | 21948286 | 2520074 | 1475778 | 1475725 | 1475316 | 29605977 | 2798379 | 1126496 |
-| `arm-any-1pct` | 65536 | 16 | 1268554 | 1238689 | 1237307 | 1237160 | 1236903 | 1009809 | 970054 | 966725 |
+| Case | Elem | RV scalar | RVV | Zvmatch | `.vx` | `.vs` | Arm scalar | NEON | SVE2 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `tokenizer-ascii` | 4099 | 635920 | 12766 | 880 | 1141 | 880 | 747687 | 68950 | 3126 |
+| `tokenizer-unicode` | 4099 | 48265 | 7674 | 2096 | 2875 | 2096 | 56827 | 14981 | 7211 |
+| `tokenizer-split-ascii` | 4099 | 41316 | 1584 | 608 | 608 | 613 | 43300 | 5222 | 2081 |
+| `tokenizer-split-chinese` | 4099 | 41015 | 1584 | 608 | 608 | 613 | 45014 | 5222 | 2081 |
+| `tokenizer-split-mixed` | 4099 | 41237 | 1584 | 608 | 608 | 613 | 43918 | 5222 | 2081 |
+| `csv` | 4099 | 41014 | 1061 | 608 | 608 | 613 | 41010 | 3415 | 2085 |
+| `json` | 4099 | 66278 | 2239 | 1002 | 1003 | 1017 | 60175 | 11887 | 3646 |
+| `http` | 4099 | 41013 | 1584 | 608 | 608 | 613 | 41010 | 4965 | 2081 |
+| `database-in` | 4099 | 52614 | 4290 | 1578 | 1833 | 1578 | 68736 | 14458 | 5160 |
+| `image-palette` | 4099 | 55354 | 2642 | 610 | 740 | 610 | 41010 | 9610 | 2077 |
+| `network-ports` | 4099 | 45003 | 2216 | 1313 | 1313 | 1318 | 48729 | 6745 | 4128 |
+| `sonic-whitespace` | 257 | 1043 | 130 | 113 | 113 | 118 | 1041 | 281 | 86 |
+| `sonic-decimal` | 21 | 267 | 183 | 189 | 188 | 189 | 248 | 193 | 139 |
+| `simdjson-stage1` | 4099 | 70688 | 5439 | 4667 | 4667 | 4672 | 55146 | 10856 | 4978 |
+| `simdjson-kunpeng-classifier` | 4099 | 70688 | 5439 | 4151 | 4151 | 4161 | 55145 | 10857 | 4470 |
+| `simdjson-kunpeng-strings` | 4099 | 59988 | 4149 | 4149 | 4155 | 4152 | 38975 | 9564 | 4191 |
+| `lemire-classifier` | 1048576 | 17893854 | 1441889 | 1048625 | 1048666 | 1048652 | 14592824 | 2752595 | 1114240 |
+| `stl-first-of-4x14` | 14 | 219 | 50 | 81 | 79 | 34 | 219 | 98 | 69 |
+| `stl-first-of-4x204` | 204 | 2689 | 236 | 147 | 145 | 94 | 2689 | 336 | 111 |
+| `stl-first-of-7x6112` | 6112 | 125351 | 8853 | 2184 | 2182 | 1946 | 125348 | 10987 | 1407 |
+| `stl-first-of-11x2022` | 2022 | 61743 | 4243 | 795 | 1014 | 664 | 61743 | 4970 | 512 |
+| `stl-first-of-u16` | 255 | 4747 | 692 | 235 | 304 | 200 | 4619 | 922 | 169 |
+| `folly-first-of` | 129 | 402 | 74 | 64 | 64 | 69 | 529 | 151 | 59 |
+| `folly-first-not-of` | 129 | 531 | 78 | 69 | 69 | 74 | 529 | 173 | 58 |
+| `folly-chm-tag-miss` | 16 | 94 | 16 | 16 | 21 | 18 | 111 | 41 | 16 |
+| `folly-f14-tag-miss` | 14 | 84 | 16 | 16 | 21 | 18 | 99 | 73 | 16 |
+| `folly-f14-candidate` | 12 | 85 | 37 | 37 | 42 | 39 | 90 | 103 | 46 |
+| `simsimd-128x128` | 128 | 4344 | 1618 | 1028 | 1734 | 1028 | 4098 | 1362 | 903 |
+| `simsimd-128x1024` | 128 | 19373 | 9936 | 5314 | 10836 | 5314 | 18243 | 8351 | 4757 |
+| `simsimd-1024x1024` | 1024 | 26122 | 9614 | 5007 | 10514 | 5007 | 24595 | 7976 | 4382 |
+| `simsimd-1024x8192` | 1024 | 140043 | 79606 | 42614 | 86776 | 42614 | 131816 | 66707 | 38024 |
+| `simsimd-partial-block` | 129 | 19221 | 9818 | 5267 | 10704 | 5267 | 18098 | 8279 | 4713 |
+| `arm-any-miss` | 65536 | 1245184 | 102421 | 41008 | 41006 | 40989 | 1703963 | 127068 | 28729 |
+| `arm-any-1pct` | 65536 | 1897 | 190 | 107 | 107 | 94 | 2606 | 286 | 85 |
 
 `Zvmatch` is the mixed build that selects `.vs` or `.vx` per key-set size;
-the next two columns force one form. AArch64 QEMU reports totals only
-because that build does not provide AArch64 disassembly to the plugin.
+the next two columns force one form. AArch64 QEMU exposes total counts
+only because that build does not give the plugin AArch64 disassembly.
 
 ## Validation
 
-The 2026-12-08 validation used specification `c22343f957cc`, LLVM
-`eff9f34c69bf`, and the QEMU implementation recorded in `4677534de5`.
+Validation used the Zvmatch 0.1 draft, the local LLVM build with Zvmatch
+intrinsics, and the local QEMU build with Zvmatch support.
 All 34 microbenchmarks agree across the five RISC-V variants at VLEN 128,
 256, 512, and 1024, and across the three AArch64 variants at every 128-bit
 SVE width from 128 to 2048. Both application validation modes pass at
