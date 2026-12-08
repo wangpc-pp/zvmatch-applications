@@ -1,30 +1,31 @@
 # Zvmatch Application Examples
 
-This project demonstrates set-membership workloads for the experimental
-RISC-V Zvmatch extension. The application validation kernels have four
-interchangeable implementations:
+This project provides example workloads and microbenchmarks for
+Zvmatch (Vector Extension for Element-Set Matching), a draft RISC-V
+extension at version 0.1. The application and benchmark binaries support
+five implementations.
 
-- scalar C reference;
-- ordinary RVV using `vmseq.vx` and `vmor.mm`;
-- RVV with Zvmatch, choosing `.vs` or `.vx` per workload (the recommended
-  form);
-- RVV with Zvmatch using only `.vx` for every workload (the alternative
-  form, labeled `.vx only`).
+- Scalar C reference.
+- Base RVV.
+- Mixed Zvmatch in `run-zvmatch` and `bench-zvmatch`, choosing the form
+  per workload.
+- Zvmatch `.vx` only in `run-zvmatch-vx` and `bench-zvmatch-vx`.
+- Zvmatch `.vs` only in `run-zvmatch-vs` and `bench-zvmatch-vs`.
 
-The validation driver covers eight application kernels with fixed examples
+The validation driver covers nine application kernels with fixed examples
 and deterministic randomized inputs. It uses 4099 elements so every vector
 implementation executes partial final iterations at VLEN 128, 256, 512, and
-1024. A separate
-`--short` mode checks the four `.vs` workloads at 24 input lengths from 0 to
-513, including single-query matches against the last key group, zero values,
-and untouched output beyond the requested count.
+1024. The `--short` mode checks each kernel at 24 input lengths from 0 to
+513, including single-query matches, zero values, and untouched output
+beyond the requested count.
 
 ## Application Validation Workloads
 
-| Workload | Element | Key set | Zvmatch form | Motivation |
+| Workload | Element | Key set | Mixed form | Motivation |
 |---|---:|---:|---|---|
 | Hugging Face BERT ASCII boundary classification | 8 bit | 38 punctuation/whitespace bytes | `.vs` | Discover removable whitespace and isolated punctuation |
 | Unicode whitespace classification | 16 bit | 25 BMP whitespace code points | `.vs` | `WhitespaceSplit` and BERT normalization fast path |
+| Hugging Face Split byte classification | 8 bit | 8 delimiters and whitespace bytes | `.vx` | Classify candidates for the tokenizer Split fast path |
 | CSV delimiter scan | 8 bit | comma, CR, LF, quote | `.vx` | Row, column, and quoted-field boundary candidates |
 | JSON byte classification | 8 bit | three classes of at most 8 bytes | `.vx` | Structural, whitespace, and quote/escape masks |
 | HTTP delimiter scan | 8 bit | 8 separators | `.vx` | Header/token boundary candidates |
@@ -39,46 +40,39 @@ does not implement quote-state propagation or the complete parser.
 
 See `TOKENIZERS.md` for the source-backed tokenizer analysis.
 
-## Why Both Instruction Forms Matter
+## Zvmatch Instruction Forms
 
-`vmmatch.vx` packs `XLEN / SEW` keys into one scalar register. On RV64 that is
-eight byte keys or four halfword keys, making it ideal for delimiters and
-small protocol sets.
+Zvmatch requires `Zve32x` and `Zvl128b` and defines both instructions for
+SEW=8 and SEW=16. For each active query element in `vs2`, the instruction
+sets the destination mask bit if the element's bit pattern equals any
+packed key and clears the bit otherwise.
+[Zvmatch 0.1 draft, c22343f](https://github.com/wangpc-pp/riscv-isa-manual/blob/c22343f957cca709a3cf09f11c76a3008c4febf2/src/unpriv/zvmatch.adoc)
 
-`vmmatch.vs` compares each query element against the low 128 bits of a
-separate scalar key register group: 16 byte keys or eight halfword keys.
-That capacity is independent of query LMUL, VL, and VLEN. These applications
-target VLEN >= 128 and therefore load each key group into one m1 register,
-while using LMUL=4 for query batches.
+- `vmmatch.vx` reads `XLEN / SEW` packed keys from the integer register
+  `rs1`. On RV64, this gives eight byte keys or four halfword keys.
+- `vmmatch.vs` reads `128 / SEW` packed keys from bits 127:0 of the single
+  vector register `vs1`. The block holds 16 byte keys or eight halfword keys
+  independently of the query LMUL and VL.
 
-The implementation initializes all 16 byte or eight halfword key slots,
-fills unused positions by repeating the first valid key in that group, and
-uses a tail-undisturbed load for the distinct keys. Repeating a valid key
-does not alter membership. Filling unused slots with zero would incorrectly
-classify zero for sets that exclude it.
+Every key slot participates in each active comparison. Software fills unused
+slots by repeating a valid key and handles empty sets separately. Larger
+sets use multiple match instructions with `vmor.mm` to combine their masks.
 
-Sets larger than 128 bits are split into fully initialized groups, with one
-`vmmatch.vs` per group and `vmor.mm` to combine their masks:
+The application classifiers use LMUL=4 for queries and LMUL=1 to load
+`.vs` key blocks. They broadcast a valid key to fill each partial block,
+use a tail-undisturbed load for the distinct keys, and reuse the blocks
+across query chunks.
 
-| Workload | `.vs` key groups | Match and mask-OR operations per query chunk |
+| Workload | `.vs` key blocks | Match and mask-OR operations per query chunk |
 |---|---:|---|
 | Tokenizer ASCII boundaries | 3 | 3 matches + 2 ORs |
 | Tokenizer Unicode whitespace | 4 | 4 matches + 3 ORs |
 | Database `IN`-list | 2 | 2 matches + 1 OR |
 | Image palette membership | 1 | 1 match |
 
-All key groups are loaded before the query loop and reused even when the
-final query VL is smaller than the number of keys.
+## Historical Per-Iteration Instruction Comparison
 
-The earlier implementation loaded all 38 ASCII boundary keys into one e8m4
-query-sized key group. Under the fixed 128-bit `.vs` semantics, only its
-first 16 byte keys participate, so that implementation misses `?` in the
-sample input at index 23. Splitting the logical set into fixed key groups
-preserves every key with the current instruction definition.
-
-## Per-Iteration Instruction Comparison
-
-The table was regenerated from `llvm-objdump` of the validated binaries. It
+The October 2026 snapshot below used the mixed and pure `.vx` builds. It
 counts static instructions executed by one steady-state, non-final
 outer loop iteration in the optimized RISC-V binaries. One iteration processes
 one RVV chunk and includes:
@@ -198,16 +192,17 @@ Static linking is enabled by default. It can be disabled with
 The QEMU script runs:
 
 - the scalar binary once for each validation mode;
-- plain RVV, Zvmatch, and Zvmatch `.vx only` at VLEN 128, 256, 512, and 1024;
+- plain RVV, mixed Zvmatch, pure `.vx`, and pure `.vs` at VLEN 128, 256, 512,
+  and 1024;
 - default and `--short` validation for every implementation;
-- a negative feature-gate test that requires the Zvmatch binaries to fail
-  when `zvmatch=false`.
+- a feature-gate test that expects SIGILL from each Zvmatch binary when
+  `zvmatch=false`.
 
 ## Microbenchmarks
 
-The suite covers the eight application kernels above and the membership
-hotspots in *Small-set matching on AArch64 and RISC-V*. The following cases
-use scalar C, the RVV baselines from the report, and the two Zvmatch variants.
+The suite covers nine application kernels and the membership hotspots in
+*Small-set matching on AArch64 and RISC-V*. Each of the 34 cases supports
+scalar C, plain RVV, mixed Zvmatch, pure `.vx`, and pure `.vs`.
 [SIG Vector #911 attachment](https://lists.riscv.org/g/sig-vector/attachment/911/0/index.html)
 
 | Workload | Benchmark names | Measured operation |
@@ -215,13 +210,13 @@ use scalar C, the RVV baselines from the report, and the two Zvmatch variants.
 | Hugging Face Split | `tokenizer-split-{ascii,chinese,mixed}` | Exact eight-byte set from the proposal on synthetic ASCII, Chinese, and mixed UTF-8. The keys are space, TAB, LF, CR, comma, colon, quote, and backslash. |
 | Sonic whitespace | `sonic-whitespace` | Find the first non-whitespace byte. Base RVV uses a masked unequal chain and `vfirst.m`. |
 | Sonic decimal | `sonic-decimal` | Find the leading digit count, capped at 19, and convert the prefix with a shared accumulator. Base RVV uses an unsigned range check. |
-| simdjson Stage 1 operators | `simdjson-stage1` | Emit packed operator and whitespace bitmaps. Zvmatch replaces the operator table lookup. Both variants keep the whitespace lookup. |
+| simdjson Stage 1 operators | `simdjson-stage1` | Emit packed operator and whitespace bitmaps. All Zvmatch variants replace the operator lookup and retain the whitespace lookup. |
 | Kunpeng classifier | `simdjson-kunpeng-classifier` | Emit the same two bitmaps. The baseline uses two exact lookups and Zvmatch uses two packed key sets. |
-| Kunpeng string scanner | `simdjson-kunpeng-strings` | Emit separate quote and backslash bitmaps with two equality comparisons. |
+| Kunpeng string scanner | `simdjson-kunpeng-strings` | Emit separate quote and backslash bitmaps. Plain RVV and mixed Zvmatch use two equality comparisons. The pure variants match two singleton sets. |
 | Lemire classifier | `lemire-classifier` | Classify 1 MiB of synthetic ASCII and emit two bitmaps. The baseline uses high- and low-nibble tables. |
 | Microsoft STL | `stl-first-of-*` | Find the first matching byte for 4, 7, and 11 keys and the first matching halfword for 6 keys. The first hit is halfway through each buffer. |
 | Folly finders | `folly-first-of`, `folly-first-not-of` | Find the first quote or backslash and the first non-whitespace byte. |
-| Folly hash tags | `folly-chm-tag-miss`, `folly-f14-tag-miss`, `folly-f14-candidate` | Check active tag slots and find a full-key match after rejecting two collisions. All RVV variants retain singleton `vmseq.vx`. |
+| Folly hash tags | `folly-chm-tag-miss`, `folly-f14-tag-miss`, `folly-f14-candidate` | Check active tag slots and find a full-key match after rejecting two collisions. Plain RVV and mixed Zvmatch use `vmseq.vx`. The pure variants match a singleton set. |
 | SimSIMD / NumKong | `simsimd-*` | Count intersections of sorted unique u16 sets. The suite includes the report’s four shapes and a partial-block case. |
 | Arm multi-key search | `arm-any-miss`, `arm-any-1pct` | Return whether any of eight keys occurs in 65,536 bytes. Test no hit and approximately 1% hits. |
 
@@ -239,16 +234,25 @@ VLEN=256 scripts/run-benchmarks.sh build simdjson-stage1 1000
 VLEN=128 scripts/count-instructions.sh build simdjson-stage1 1000
 ```
 
-The four `bench-*` executables accept `[WORKLOAD [ITERATIONS]]` or `--list`
+The five `bench-*` executables accept `[WORKLOAD [ITERATIONS]]` or `--list`
 directly. Use `all` to set the iteration count for the whole suite. The default
 scales the iteration count by input size. Each row reports the input size,
 iteration count, elapsed nanoseconds per call, and a result or checksum.
 Input preparation, one warm-up call, and checksumming are outside the timed
-loop. The QEMU script checks that all four implementations produce identical
+loop. The QEMU script checks that all five implementations produce identical
 results. QEMU timings describe emulation, and its instruction plugin counts
 the whole guest process, including setup and reporting.
 
-## Verified Results
+## Current Validation
+
+The 2026-12-08 validation used specification `c22343f957cc`, LLVM
+`eff9f34c69bf`, and the QEMU implementation recorded in `4677534de5`.
+The 34 microbenchmarks agree across all five implementations at VLEN 128,
+256, 512, and 1024. At VLEN 128, instruction profiling confirms that
+each pure variant executes its selected form in every case. The application
+driver also passes both validation modes at all four VLENs.
+
+## Historical Validation and Instruction Counts
 
 These results were regenerated on 2026-10-30 from a fresh
 `build-20261030-vs` directory using:
@@ -326,8 +330,8 @@ The instruction totals are functional profiling data under QEMU TCG, not a
 hardware performance claim. End-to-end speedups require measurements on real
 implementations with representative hit rates and surrounding parser costs.
 
-To reproduce the validation and dynamic counts with the environment variables
-above set to these toolchain builds:
+To reproduce the historical validation and dynamic counts, use application
+commit `d7568d6` with the toolchain builds listed in this section.
 
 ```sh
 export BUILD_DIR=build-20261030-vs

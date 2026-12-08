@@ -48,17 +48,18 @@ for vlen in ${VLENS}; do
   run_vector "${vlen}" false run-rvv "RVV without Zvmatch"
   run_vector "${vlen}" true run-zvmatch "RVV + Zvmatch (.vs or .vx)"
   run_vector "${vlen}" true run-zvmatch-vx "RVV + Zvmatch (.vx only)"
+  run_vector "${vlen}" true run-zvmatch-vs "RVV + Zvmatch (.vs only)"
 done
 
 echo
 echo "Checking that the Zvmatch binaries fail when Zvmatch is disabled"
-for binary in run-zvmatch run-zvmatch-vx; do
+for binary in run-zvmatch run-zvmatch-vx run-zvmatch-vs; do
   negative_status=0
   bash -c '"$1" -cpu "max,v=true,vlen=128,zvmatch=false" "$2" >/dev/null 2>&1' \
     _ "${QEMU_RISCV64}" "${BUILD_DIR}/${binary}" 2>/dev/null ||
     negative_status=$?
-  if [[ ${negative_status} -eq 0 ]]; then
-    echo "error: ${binary} unexpectedly succeeded with zvmatch=false" >&2
+  if [[ ${negative_status} -ne 132 ]]; then
+    echo "error: ${binary} returned ${negative_status} instead of SIGILL with zvmatch=false" >&2
     exit 1
   fi
 done

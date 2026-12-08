@@ -52,14 +52,17 @@ add_application_variant(scalar reference.c rv64gc)
 add_application_variant(rvv rvv_without_zvmatch.c rv64gcv)
 add_application_variant(zvmatch rvv_with_zvmatch.c rv64gcv_zvmatch0p1)
 add_application_variant(zvmatch-vx rvv_with_zvmatch_vx.c rv64gcv_zvmatch0p1)
+add_application_variant(zvmatch-vs rvv_with_zvmatch.c rv64gcv_zvmatch0p1)
 target_compile_definitions(bench-zvmatch-vx PRIVATE ZVMATCH_VX_ONLY)
+target_compile_definitions(run-zvmatch-vs PRIVATE ZVMATCH_VS_ONLY)
+target_compile_definitions(bench-zvmatch-vs PRIVATE ZVMATCH_VS_ONLY)
 
 add_custom_target(
   run
   COMMAND
     "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run-qemu.sh"
     "${CMAKE_CURRENT_BINARY_DIR}"
-  DEPENDS run-scalar run-rvv run-zvmatch run-zvmatch-vx
+  DEPENDS run-scalar run-rvv run-zvmatch run-zvmatch-vx run-zvmatch-vs
   USES_TERMINAL)
 
 add_custom_target(
@@ -67,7 +70,7 @@ add_custom_target(
   COMMAND
     "${CMAKE_CURRENT_SOURCE_DIR}/scripts/count-instructions.sh"
     "${CMAKE_CURRENT_BINARY_DIR}"
-  DEPENDS run-scalar run-rvv run-zvmatch run-zvmatch-vx
+  DEPENDS run-scalar run-rvv run-zvmatch run-zvmatch-vx run-zvmatch-vs
   USES_TERMINAL)
 
 add_custom_target(
@@ -75,5 +78,5 @@ add_custom_target(
   COMMAND
     "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run-benchmarks.sh"
     "${CMAKE_CURRENT_BINARY_DIR}"
-  DEPENDS bench-scalar bench-rvv bench-zvmatch bench-zvmatch-vx
+  DEPENDS bench-scalar bench-rvv bench-zvmatch bench-zvmatch-vx bench-zvmatch-vs
   USES_TERMINAL)

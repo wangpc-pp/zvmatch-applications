@@ -1,11 +1,11 @@
 # Hugging Face Tokenizers and Zvmatch
 
 This analysis is based on Hugging Face `tokenizers` main commit
-`447890f84deab25794ccfdee2a877901b6893569`. The executable kernels use the
-2026-10-30 Zvmatch draft at riscv-isa-manual `main-zvmatch` commit
-`be8ddea03230206c477af2262b344fa9041a367f`, where `.vs` has a fixed 128-bit
-key group. See [README.md](README.md) for the regenerated instruction counts
-and the compiler/QEMU validation configuration.
+`447890f84deab25794ccfdee2a877901b6893569`. The instruction counts below
+were collected with the 2026-10-30 Zvmatch draft at riscv-isa-manual
+`main-zvmatch` commit `be8ddea03230206c477af2262b344fa9041a367f`.
+The current kernels support both Zvmatch instruction forms.
+[Zvmatch instruction forms](README.md#zvmatch-instruction-forms)
 
 ## Conclusion
 
@@ -15,7 +15,7 @@ other small Unicode classes before split-boundary construction. It does not
 directly accelerate the BPE merge loop, vocabulary hashing, priority queues,
 or offset bookkeeping.
 
-The two executable tokenizer kernels are:
+The BERT and WhitespaceSplit kernels use the following key sets.
 
 - `tokenizer_bert_ascii_boundaries`: an ASCII fast path that recognizes the
   six ASCII whitespace bytes and all 32 ASCII punctuation bytes with three
@@ -82,9 +82,9 @@ For an ASCII byte stream, BERT's two relevant classes are:
   `{` through `~`.
 
 That is 38 distinct keys. `vmmatch.vs` always uses 16 byte keys from the low
-128 bits of its scalar key group, independent of query LMUL and VLEN. The
-implementation loads three m1 key groups at VLEN >= 128, with 16, 16, and
-six distinct keys; the last group repeats a valid key in its ten unused
+128 bits of one vector register, independent of query LMUL and VL. The
+implementation loads three key blocks with LMUL=1, holding 16, 16, and
+six distinct keys. The last block repeats a valid key in its ten unused
 slots. Ordinary RVV requires 38 comparisons and 37 mask ORs for each query
 chunk; Zvmatch uses three matches and two mask ORs. Query batches use e8m4.
 
@@ -104,11 +104,10 @@ White_Space property:
 ```
 
 There are 25 values. Each `vmmatch.vs` reads eight halfword keys from a
-fixed 128-bit scalar key group. The e16m4 query kernel therefore uses four
-m1 key groups containing eight, eight, eight, and one distinct values,
-combining four matches with three mask ORs. The final group duplicates
-`0x3000` in all eight slots. All White_Space code points are in the BMP and
-therefore need no surrogate-pair handling.
+single 128-bit key block. The e16m4 query kernel loads four blocks with
+LMUL=1. Three blocks hold eight keys each, and the fourth holds one.
+The kernel combines four matches with three mask ORs and fills the final
+block with copies of `0x3000`. All White_Space code points are in the BMP.
 
 Rust's exact `char::is_whitespace` behavior is tied to its Unicode version.
 An upstream tokenizer integration should generate this table from the same

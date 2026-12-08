@@ -65,12 +65,20 @@ classify(const uint8_t *input, size_t count, uint8_t *a, uint8_t *b,
     high = __riscv_vle8_v_u8m1(lemire_high, 16);
   }
 #else
-  uintptr_t operator_keys = 0;
-  uintptr_t space_keys = 0;
+  zvmatch_u8_keys_t operator_keys;
+  zvmatch_u8_keys_t space_keys;
   if (kind != STRINGS)
-    operator_keys = pack_byte_keys(json_structural_keys, 8);
+    operator_keys = prepare_u8_keys(json_structural_keys, 6);
   if (kind == KUNPENG || kind == LEMIRE)
-    space_keys = pack_byte_keys(json_whitespace_keys, 8);
+    space_keys = prepare_u8_keys(json_whitespace_keys, 4);
+#if defined(ZVMATCH_VS_ONLY) || defined(ZVMATCH_VX_ONLY)
+  zvmatch_u8_keys_t quote_keys;
+  zvmatch_u8_keys_t backslash_keys;
+  if (kind == STRINGS) {
+    quote_keys = prepare_u8_keys(json_quote_escape_keys, 1);
+    backslash_keys = prepare_u8_keys(json_quote_escape_keys + 1, 1);
+  }
+#endif
 #endif
   vuint8m1_t spaces;
   if (kind == STAGE1
@@ -89,16 +97,21 @@ classify(const uint8_t *input, size_t count, uint8_t *a, uint8_t *b,
     vbool8_t first;
     vbool8_t second;
     if (kind == STRINGS) {
+#if defined(ZVMATCH_VS_ONLY) || defined(ZVMATCH_VX_ONLY)
+      first = match_u8m1(values, quote_keys, vl);
+      second = match_u8m1(values, backslash_keys, vl);
+#else
       first = __riscv_vmseq_vx_u8m1_b8(values, '"', vl);
       second = __riscv_vmseq_vx_u8m1_b8(values, '\\', vl);
+#endif
     } else {
 #ifdef __riscv_zvmatch
-      first = __riscv_vmmatch_vx_u8m1_b8(values, operator_keys, vl);
+      first = match_u8m1(values, operator_keys, vl);
       if (kind == STAGE1) {
         vuint8m1_t index = __riscv_vand_vx_u8m1(values, 15, vl);
         second = lookup_equal(values, spaces, index, vl);
       } else {
-        second = __riscv_vmmatch_vx_u8m1_b8(values, space_keys, vl);
+        second = match_u8m1(values, space_keys, vl);
       }
 #else
       vuint8m1_t lo_index = __riscv_vand_vx_u8m1(values, 15, vl);

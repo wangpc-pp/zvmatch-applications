@@ -38,8 +38,9 @@ run_variant scalar "${scalar_cpu}" "$@"
 run_variant rvv "${rvv_cpu}" "$@"
 run_variant zvmatch "${zvmatch_cpu}" "$@"
 run_variant zvmatch-vx "${zvmatch_cpu}" "$@"
+run_variant zvmatch-vs "${zvmatch_cpu}" "$@"
 
-for variant in rvv zvmatch zvmatch-vx; do
+for variant in rvv zvmatch zvmatch-vx zvmatch-vs; do
   if ! diff -u "${results}/scalar.results" "${results}/${variant}.results"; then
     echo "error: ${variant} benchmark results differ from scalar" >&2
     exit 1

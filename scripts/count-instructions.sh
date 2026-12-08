@@ -31,10 +31,11 @@ if [[ ! -f ${QEMU_INSN_PLUGIN} ]]; then
   exit 1
 fi
 
-declare -a names=("scalar" "rvv" "zvmatch" "zvmatch-vx")
+declare -a names=("scalar" "rvv" "zvmatch" "zvmatch-vx" "zvmatch-vs")
 declare -a cpus=(
   "max,v=false,zvmatch=false"
   "max,v=true,vlen=${VLEN},zvmatch=false"
+  "max,v=true,vlen=${VLEN},zvmatch=true"
   "max,v=true,vlen=${VLEN},zvmatch=true"
   "max,v=true,vlen=${VLEN},zvmatch=true"
 )
