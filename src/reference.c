@@ -35,6 +35,12 @@ void tokenizer_unicode_whitespace(const uint16_t *input, uint16_t *output,
                                  tokenizer_whitespace_key_count);
 }
 
+void tokenizer_split_bytes(const uint8_t *input, uint8_t *output,
+                           size_t count) {
+  for (size_t index = 0; index != count; ++index)
+    output[index] = contains_u8(input[index], tokenizer_split_keys, 8);
+}
+
 void csv_delimiter_mask(const uint8_t *input, uint8_t *output, size_t count) {
   for (size_t index = 0; index != count; ++index)
     output[index] = contains_u8(input[index], csv_keys, 4);

@@ -1,0 +1,26 @@
+#include "bench.h"
+#include "workloads.h"
+
+enum { ELEMENTS = 255, KEY_COUNT = 6 };
+
+static uint16_t input[ELEMENTS];
+static uint16_t keys[KEY_COUNT];
+
+static void prepare(void) {
+  for (size_t i = 0; i < KEY_COUNT; ++i)
+    keys[i] = 0x9000 + i;
+  for (size_t i = 0; i < ELEMENTS; ++i)
+    input[i] = i;
+  input[ELEMENTS / 2] = keys[KEY_COUNT - 1];
+}
+
+static uint64_t run(void) {
+  return stl_find_first_u16(input, ELEMENTS, keys, KEY_COUNT);
+}
+
+const struct benchmark benchmark_stl_first_of_u16 = {
+    .name = "stl-first-of-u16",
+    .count = ELEMENTS,
+    .prepare = prepare,
+    .run = run,
+};

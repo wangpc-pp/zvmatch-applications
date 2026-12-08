@@ -1,8 +1,8 @@
 # Zvmatch Application Examples
 
 This project demonstrates set-membership workloads for the experimental
-RISC-V Zvmatch extension. Every workload has four interchangeable
-implementations:
+RISC-V Zvmatch extension. The application validation kernels have four
+interchangeable implementations:
 
 - scalar C reference;
 - ordinary RVV using `vmseq.vx` and `vmor.mm`;
@@ -11,14 +11,15 @@ implementations:
 - RVV with Zvmatch using only `.vx` for every workload (the alternative
   form, labeled `.vx only`).
 
-The driver validates fixed real-world examples and deterministic randomized
-inputs. It deliberately uses 4099 elements so every vector implementation
-executes partial final iterations at VLEN 128, 256, 512, and 1024. A separate
+The validation driver covers eight application kernels with fixed examples
+and deterministic randomized inputs. It uses 4099 elements so every vector
+implementation executes partial final iterations at VLEN 128, 256, 512, and
+1024. A separate
 `--short` mode checks the four `.vs` workloads at 24 input lengths from 0 to
 513, including single-query matches against the last key group, zero values,
 and untouched output beyond the requested count.
 
-## Workloads
+## Application Validation Workloads
 
 | Workload | Element | Key set | Zvmatch form | Motivation |
 |---|---:|---:|---|---|
@@ -129,8 +130,14 @@ and the three JSON classes so their keys can remain in scalar registers.
 - `src/rvv_with_zvmatch.c`: Zvmatch implementation, choosing `.vs` or `.vx`;
 - `src/rvv_with_zvmatch_vx.c`: Zvmatch implementation using only `.vx`;
 - `src/run.c`: deterministic validation driver and short-input boundary tests;
+- `src/workloads.h`, `src/search.c`, `src/json_bitmaps.c`, and
+  `src/intersection.c`: additional SIG Vector benchmark kernels;
+- `bench/cases/`: one source file per microbenchmark, named after its CLI case;
+- `bench/cases.def`: microbenchmark registration and output order;
+- `bench/bench.c` and `bench/fixtures.c`: common driver and shared input generators;
 - `cmake/riscv64-toolchain.cmake`: environment-driven cross-compilation;
 - `scripts/run-qemu.sh`: multi-VLEN execution and feature-gate test;
+- `scripts/run-benchmarks.sh`: timing and cross-implementation result checks;
 - `scripts/count-instructions.sh`: QEMU plugin instruction profiling.
 
 `src/run.c` is compiled with loop and SLP vectorization disabled. This keeps the
@@ -157,7 +164,7 @@ Set these environment variables:
 | `BUILD_DIR` | optional | Build directory, default `build` |
 | `BUILD_JOBS` | optional | Parallel build jobs, default `nproc` |
 | `VLENS` | optional | Space-separated execution VLENs, default `128 256 512 1024` |
-| `VLEN` | optional | Profiling VLEN, default `128` |
+| `VLEN` | optional | Microbenchmark and profiling VLEN, default `128` |
 | `QEMU_INSN_MATCHES` | optional | Instruction names counted by the plugin |
 
 No source file or script contains a machine-specific tool path.
@@ -195,6 +202,51 @@ The QEMU script runs:
 - default and `--short` validation for every implementation;
 - a negative feature-gate test that requires the Zvmatch binaries to fail
   when `zvmatch=false`.
+
+## Microbenchmarks
+
+The suite covers the eight application kernels above and the membership
+hotspots in *Small-set matching on AArch64 and RISC-V*. The following cases
+use scalar C, the RVV baselines from the report, and the two Zvmatch variants.
+[SIG Vector #911 attachment](https://lists.riscv.org/g/sig-vector/attachment/911/0/index.html)
+
+| Workload | Benchmark names | Measured operation |
+|---|---|---|
+| Hugging Face Split | `tokenizer-split-{ascii,chinese,mixed}` | Exact eight-byte set from the proposal on synthetic ASCII, Chinese, and mixed UTF-8. The keys are space, TAB, LF, CR, comma, colon, quote, and backslash. |
+| Sonic whitespace | `sonic-whitespace` | Find the first non-whitespace byte. Base RVV uses a masked unequal chain and `vfirst.m`. |
+| Sonic decimal | `sonic-decimal` | Find the leading digit count, capped at 19, and convert the prefix with a shared accumulator. Base RVV uses an unsigned range check. |
+| simdjson Stage 1 operators | `simdjson-stage1` | Emit packed operator and whitespace bitmaps. Zvmatch replaces the operator table lookup. Both variants keep the whitespace lookup. |
+| Kunpeng classifier | `simdjson-kunpeng-classifier` | Emit the same two bitmaps. The baseline uses two exact lookups and Zvmatch uses two packed key sets. |
+| Kunpeng string scanner | `simdjson-kunpeng-strings` | Emit separate quote and backslash bitmaps with two equality comparisons. |
+| Lemire classifier | `lemire-classifier` | Classify 1 MiB of synthetic ASCII and emit two bitmaps. The baseline uses high- and low-nibble tables. |
+| Microsoft STL | `stl-first-of-*` | Find the first matching byte for 4, 7, and 11 keys and the first matching halfword for 6 keys. The first hit is halfway through each buffer. |
+| Folly finders | `folly-first-of`, `folly-first-not-of` | Find the first quote or backslash and the first non-whitespace byte. |
+| Folly hash tags | `folly-chm-tag-miss`, `folly-f14-tag-miss`, `folly-f14-candidate` | Check active tag slots and find a full-key match after rejecting two collisions. All RVV variants retain singleton `vmseq.vx`. |
+| SimSIMD / NumKong | `simsimd-*` | Count intersections of sorted unique u16 sets. The suite includes the report’s four shapes and a partial-block case. |
+| Arm multi-key search | `arm-any-miss`, `arm-any-1pct` | Return whether any of eight keys occurs in 65,536 bytes. Test no hit and approximately 1% hits. |
+
+The tokenizer fixtures reproduce the key set and input categories used in the
+proposal. Decoder, tokenizer, and hash-table cases time the named component
+operation in isolation. [Tokenizer proposal](https://lists.riscv.org/g/sig-vector/topic/zvmatch_proposal_for_vector/120900225)
+
+Once built, the suite can run all cases, list them, or time and profile one
+case by name.
+
+```sh
+cmake --build build --target microbench
+scripts/run-benchmarks.sh build --list
+VLEN=256 scripts/run-benchmarks.sh build simdjson-stage1 1000
+VLEN=128 scripts/count-instructions.sh build simdjson-stage1 1000
+```
+
+The four `bench-*` executables accept `[WORKLOAD [ITERATIONS]]` or `--list`
+directly. Use `all` to set the iteration count for the whole suite. The default
+scales the iteration count by input size. Each row reports the input size,
+iteration count, elapsed nanoseconds per call, and a result or checksum.
+Input preparation, one warm-up call, and checksumming are outside the timed
+loop. The QEMU script checks that all four implementations produce identical
+results. QEMU timings describe emulation, and its instruction plugin counts
+the whole guest process, including setup and reporting.
 
 ## Verified Results
 

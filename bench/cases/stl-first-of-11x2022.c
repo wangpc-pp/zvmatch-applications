@@ -1,0 +1,21 @@
+#include "bench.h"
+#include "fixtures.h"
+#include "workloads.h"
+
+enum { ELEMENTS = 2022, KEY_COUNT = 11 };
+
+static uint8_t input[ELEMENTS];
+static uint8_t keys[KEY_COUNT];
+
+static void prepare(void) { fill_stl_bytes(input, ELEMENTS, keys, KEY_COUNT); }
+
+static uint64_t run(void) {
+  return stl_find_first_u8(input, ELEMENTS, keys, KEY_COUNT);
+}
+
+const struct benchmark benchmark_stl_first_of_11x2022 = {
+    .name = "stl-first-of-11x2022",
+    .count = ELEMENTS,
+    .prepare = prepare,
+    .run = run,
+};

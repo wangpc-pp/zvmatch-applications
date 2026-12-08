@@ -2,8 +2,8 @@
 
 set -euo pipefail
 
-if [[ $# -gt 1 ]]; then
-  echo "usage: $0 [build-directory]" >&2
+if [[ $# -gt 3 ]]; then
+  echo "usage: $0 [build-directory [workload [iterations]]]" >&2
   exit 2
 fi
 
@@ -13,6 +13,13 @@ BUILD_DIR=${1:-${BUILD_DIR:-build}}
 
 VLEN=${VLEN:-128}
 DEFAULT_MATCHES="vmmatch.vs vmmatch.vx vmseq vmor.mm vmerge vle8.v vle16.v vse8.v vse16.v vsetvli"
+runner=run
+args=()
+if [[ $# -gt 1 ]]; then
+  runner=bench
+  args=("${@:2}")
+  DEFAULT_MATCHES="vmmatch.vs vmmatch.vx vmseq vmsne vfirst.m vcpop.m vsm.v vrgather.vv"
+fi
 MATCHES=${QEMU_INSN_MATCHES:-${DEFAULT_MATCHES}}
 
 if [[ ! -x ${QEMU_RISCV64} ]]; then
@@ -25,7 +32,6 @@ if [[ ! -f ${QEMU_INSN_PLUGIN} ]]; then
 fi
 
 declare -a names=("scalar" "rvv" "zvmatch" "zvmatch-vx")
-declare -a executables=("run-scalar" "run-rvv" "run-zvmatch" "run-zvmatch-vx")
 declare -a cpus=(
   "max,v=false,zvmatch=false"
   "max,v=true,vlen=${VLEN},zvmatch=false"
@@ -58,7 +64,7 @@ for index in "${!names[@]}"; do
     -cpu "${cpus[index]}" \
     -plugin "${QEMU_INSN_PLUGIN},${plugin_arguments}" \
     -d plugin \
-    "${BUILD_DIR}/${executables[index]}" \
+    "${BUILD_DIR}/${runner}-${names[index]}" "${args[@]}" \
     >/dev/null 2>"${log_file}"; then
     echo "error: QEMU instruction profiling failed for ${names[index]}" >&2
     cat "${log_file}" >&2

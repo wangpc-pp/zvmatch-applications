@@ -14,6 +14,7 @@ extern const uint8_t tokenizer_ascii_keys[];
 extern const size_t tokenizer_ascii_key_count;
 extern const uint16_t tokenizer_whitespace_keys[];
 extern const size_t tokenizer_whitespace_key_count;
+extern const uint8_t tokenizer_split_keys[8];
 extern const uint8_t csv_keys[8];
 extern const uint8_t json_structural_keys[8];
 extern const uint8_t json_whitespace_keys[8];
@@ -31,6 +32,8 @@ void tokenizer_bert_ascii_boundaries(const uint8_t *input, uint8_t *output,
                                      size_t count);
 void tokenizer_unicode_whitespace(const uint16_t *input, uint16_t *output,
                                   size_t count);
+void tokenizer_split_bytes(const uint8_t *input, uint8_t *output,
+                           size_t count);
 void csv_delimiter_mask(const uint8_t *input, uint8_t *output, size_t count);
 void json_classify(const uint8_t *input, uint8_t *output, size_t count);
 void http_delimiter_mask(const uint8_t *input, uint8_t *output, size_t count);

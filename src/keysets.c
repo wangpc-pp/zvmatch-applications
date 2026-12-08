@@ -23,6 +23,9 @@ const uint16_t tokenizer_whitespace_keys[] = {
 const size_t tokenizer_whitespace_key_count =
     sizeof(tokenizer_whitespace_keys) / sizeof(tokenizer_whitespace_keys[0]);
 
+const uint8_t tokenizer_split_keys[8] = {' ', '\t', '\n', '\r',
+                                         ',', ':',  '"',  '\\'};
+
 const uint8_t csv_keys[8] = {',', '\r', '\n', '"', ',', ',', ',', ','};
 const uint8_t json_structural_keys[8] = {'{', '}', '[', ']',
                                          ',', ':', '{', '{'};

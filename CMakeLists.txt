@@ -9,12 +9,15 @@ set(CMAKE_C_EXTENSIONS OFF)
 option(ZVMATCH_APPLICATIONS_STATIC_LINK
        "Link the RISC-V test executables statically" ON)
 
+file(GLOB benchmark_cases CONFIGURE_DEPENDS
+     "${CMAKE_CURRENT_SOURCE_DIR}/bench/cases/*.c")
+
 set_source_files_properties(
-  src/run.c
+  src/run.c bench/bench.c bench/fixtures.c ${benchmark_cases}
   PROPERTIES COMPILE_OPTIONS "-fno-vectorize;-fno-slp-vectorize")
 
-function(add_application_runner target implementation march)
-  add_executable(${target} src/run.c src/keysets.c src/${implementation})
+function(add_application_runner target driver implementation march)
+  add_executable(${target} ${driver} src/keysets.c src/${implementation} ${ARGN})
   target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
   target_compile_options(
     ${target}
@@ -36,10 +39,20 @@ function(add_application_runner target implementation march)
   endif()
 endfunction()
 
-add_application_runner(run-scalar reference.c rv64gc)
-add_application_runner(run-rvv rvv_without_zvmatch.c rv64gcv)
-add_application_runner(run-zvmatch rvv_with_zvmatch.c rv64gcv_zvmatch0p1)
-add_application_runner(run-zvmatch-vx rvv_with_zvmatch_vx.c rv64gcv_zvmatch0p1)
+function(add_application_variant name implementation march)
+  add_application_runner(run-${name} src/run.c ${implementation} ${march})
+  add_application_runner(
+    bench-${name} bench/bench.c ${implementation} ${march}
+    bench/fixtures.c ${benchmark_cases}
+    src/search.c src/json_bitmaps.c src/intersection.c)
+  target_include_directories(bench-${name} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/bench")
+endfunction()
+
+add_application_variant(scalar reference.c rv64gc)
+add_application_variant(rvv rvv_without_zvmatch.c rv64gcv)
+add_application_variant(zvmatch rvv_with_zvmatch.c rv64gcv_zvmatch0p1)
+add_application_variant(zvmatch-vx rvv_with_zvmatch_vx.c rv64gcv_zvmatch0p1)
+target_compile_definitions(bench-zvmatch-vx PRIVATE ZVMATCH_VX_ONLY)
 
 add_custom_target(
   run
@@ -55,4 +68,12 @@ add_custom_target(
     "${CMAKE_CURRENT_SOURCE_DIR}/scripts/count-instructions.sh"
     "${CMAKE_CURRENT_BINARY_DIR}"
   DEPENDS run-scalar run-rvv run-zvmatch run-zvmatch-vx
+  USES_TERMINAL)
+
+add_custom_target(
+  microbench
+  COMMAND
+    "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run-benchmarks.sh"
+    "${CMAKE_CURRENT_BINARY_DIR}"
+  DEPENDS bench-scalar bench-rvv bench-zvmatch bench-zvmatch-vx
   USES_TERMINAL)

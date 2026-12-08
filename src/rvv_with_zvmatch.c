@@ -160,6 +160,11 @@ void tokenizer_unicode_whitespace(const uint16_t *input, uint16_t *output,
                   tokenizer_whitespace_key_count, 4);
 }
 
+void tokenizer_split_bytes(const uint8_t *input, uint8_t *output,
+                           size_t count) {
+  classify_u8_vx(input, output, count, tokenizer_split_keys);
+}
+
 void csv_delimiter_mask(const uint8_t *input, uint8_t *output, size_t count) {
   classify_u8_vx(input, output, count, csv_keys);
 }

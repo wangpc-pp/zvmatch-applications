@@ -101,6 +101,13 @@ void tokenizer_unicode_whitespace(const uint16_t *input, uint16_t *output,
   classify_u16_vx(input, output, count, packs, 7);
 }
 
+void tokenizer_split_bytes(const uint8_t *input, uint8_t *output,
+                           size_t count) {
+  const uintptr_t packs[1] = {
+      pack_u8(' ', '\t', '\n', '\r', ',', ':', '"', '\\')};
+  classify_u8_vx(input, output, count, packs, 1);
+}
+
 void csv_delimiter_mask(const uint8_t *input, uint8_t *output, size_t count) {
   const uintptr_t packs[1] = {pack_u8(',', '\r', '\n', '"', ',', ',', ',', ',')};
   classify_u8_vx(input, output, count, packs, 1);
