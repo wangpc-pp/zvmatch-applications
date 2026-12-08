@@ -25,6 +25,26 @@ void kunpeng_string_masks(const uint8_t *input, size_t count, uint8_t *quotes,
     i += vl;
   }
   clear_bitmap_tail(count, quotes, backslashes);
+#elif defined(ZVMATCH_SVE2)
+  size_t vl = svcntb();
+  for (size_t i = 0; i < count; i += vl) {
+    size_t lanes = count - i < vl ? count - i : vl;
+    svbool_t active = svwhilelt_b8(i, count);
+    svuint8_t values = svld1_u8(active, input + i);
+    svbool_t quote = svcmpeq_n_u8(active, values, '"');
+    svbool_t backslash = svcmpeq_n_u8(active, values, '\\');
+    sve_store_bitmap(quotes + i / 8, quote, lanes);
+    sve_store_bitmap(backslashes + i / 8, backslash, lanes);
+  }
+#elif defined(ZVMATCH_NEON)
+  for (size_t i = 0; i < count; i += 16) {
+    size_t lanes = count - i < 16 ? count - i : 16;
+    uint8x16_t values = neon_load_u8(input + i, lanes);
+    uint8x16_t quote = vceqq_u8(values, vdupq_n_u8('"'));
+    uint8x16_t backslash = vceqq_u8(values, vdupq_n_u8('\\'));
+    neon_store_bitmaps(quotes + i / 8, backslashes + i / 8, quote, backslash,
+                       lanes);
+  }
 #else
   scalar_json_bitmaps(input, count, quotes, backslashes, true);
 #endif

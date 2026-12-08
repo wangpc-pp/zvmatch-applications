@@ -1,6 +1,8 @@
 #include "workloads.h"
 
-#ifdef __riscv_vector
+#if defined(ZVMATCH_NEON) || defined(ZVMATCH_SVE2)
+#include "arm_match.h"
+#elif defined(__riscv_vector)
 #include <riscv_vector.h>
 #ifdef __riscv_zvmatch
 #include "zvmatch_keys.h"
@@ -43,6 +45,29 @@ uint64_t sonic_decimal(const uint8_t *input, size_t count, size_t *consumed) {
       break;
     }
     digits += vl;
+  }
+#elif defined(ZVMATCH_SVE2)
+  static const uint8_t digit_keys[] = "0123456789";
+  svuint8_t key_block = sve_keys_u8(digit_keys, 10);
+  while (digits < limit) {
+    svbool_t active = svwhilelt_b8(digits, limit);
+    svuint8_t bytes = svld1_u8(active, input + digits);
+    svbool_t end = svnmatch_u8(active, bytes, key_block);
+    digits += sve_first_u8(active, end);
+    if (svptest_any(active, end))
+      break;
+  }
+#elif defined(ZVMATCH_NEON)
+  while (digits < limit) {
+    size_t lanes = limit - digits < 16 ? limit - digits : 16;
+    uint8x16_t bytes = neon_load_u8(input + digits, lanes);
+    uint8x16_t values = vsubq_u8(bytes, vdupq_n_u8('0'));
+    unsigned mask = neon_bits_u8(vcgtq_u8(values, vdupq_n_u8(9)), lanes);
+    if (mask) {
+      digits += (size_t)__builtin_ctz(mask);
+      break;
+    }
+    digits += lanes;
   }
 #else
   while (digits < limit && input[digits] >= '0' && input[digits] <= '9')

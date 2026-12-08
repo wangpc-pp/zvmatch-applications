@@ -21,6 +21,8 @@ void image_palette_membership(const uint8_t *input, uint8_t *output,
 #else
   classify_u8_vs(input, output, count, palette_keys, palette_key_count, 1);
 #endif
+#elif defined(ZVMATCH_NEON) || defined(ZVMATCH_SVE2)
+  arm_classify_u8(input, output, count, palette_keys, palette_key_count);
 #elif defined(__riscv_vector)
   classify_u8(input, output, count, palette_keys, palette_key_count);
 #else

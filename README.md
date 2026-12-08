@@ -2,8 +2,7 @@
 
 This project provides example workloads and microbenchmarks for
 Zvmatch (Vector Extension for Element-Set Matching), a draft RISC-V
-extension at version 0.1. The application and benchmark binaries support
-five implementations.
+extension at version 0.1. RISC-V builds support five implementations.
 
 - Scalar C reference.
 - Base RVV.
@@ -11,6 +10,9 @@ five implementations.
   per workload.
 - Zvmatch `.vx` only in `run-zvmatch-vx` and `bench-zvmatch-vx`.
 - Zvmatch `.vs` only in `run-zvmatch-vs` and `bench-zvmatch-vs`.
+
+AArch64 builds provide scalar C, NEON, and SVE2 implementations of the
+same workload kernels and benchmark scenarios.
 
 The validation driver covers nine application kernels with fixed examples
 and deterministic randomized inputs. It uses 4099 elements so every vector
@@ -118,14 +120,14 @@ and the three JSON classes so their keys can remain in scalar registers.
 ## Project Layout
 
 - `src/workloads/*/kernel.c`: workload key sets and implementations for
-  scalar C, plain RVV, and the Zvmatch forms;
+  scalar C, RVV, Zvmatch, NEON, and SVE2;
 - `src/workloads/*/bench/`: one source file per microbenchmark, named after its CLI case;
 - `src/bench/`: common benchmark driver, fixtures, and case registry;
 - `src/run.c`: deterministic validation driver and short-input boundary tests;
 - `src/workloads.h`: kernel interfaces;
-- `src/classification.h`, `src/search_bytes.h`, `src/json_bitmap.h`, and
-  `src/zvmatch_keys.h`: helpers used by multiple workloads;
-- `cmake/riscv64-toolchain.cmake`: environment-driven cross-compilation;
+- `src/classification.h`, `src/search_bytes.h`, `src/json_bitmap.h`,
+  `src/zvmatch_keys.h`, and `src/arm_match.h`: shared SIMD helpers;
+- `cmake/*-toolchain.cmake`: RISC-V and AArch64 cross-compilation;
 - `scripts/run-qemu.sh`: multi-VLEN execution and feature-gate test;
 - `scripts/run-benchmarks.sh`: timing and cross-implementation result checks;
 - `scripts/count-instructions.sh`: QEMU plugin instruction profiling.
@@ -150,10 +152,10 @@ Set these environment variables:
 | `RISCV_SYSROOT` | yes | RISC-V Linux sysroot |
 | `RISCV_GCC_TOOLCHAIN` | optional | GCC toolchain root used for runtime objects and libraries |
 | `QEMU_RISCV64` | for execution | `qemu-riscv64` with Zvmatch support |
-| `QEMU_INSN_PLUGIN` | for counting | QEMU `libinsn.so` plugin |
+| `QEMU_INSN_PLUGIN` | for counting | `libinsn.so` plugin for the selected QEMU executable |
 | `BUILD_DIR` | optional | Build directory, default `build` |
 | `BUILD_JOBS` | optional | Parallel build jobs, default `nproc` |
-| `VLENS` | optional | Space-separated execution VLENs, default `128 256 512 1024` |
+| `VLENS` | optional | Space-separated validation widths in bits |
 | `VLEN` | optional | Microbenchmark and profiling VLEN, default `128` |
 | `QEMU_INSN_MATCHES` | optional | Instruction names counted by the plugin |
 
@@ -194,12 +196,51 @@ The QEMU script runs:
 - a feature-gate test that expects SIGILL from each Zvmatch binary when
   `zvmatch=false`.
 
+### AArch64 Build and Run
+
+Configure an AArch64 build directory with Clang and an AArch64 Linux
+sysroot. Set `AARCH64_GCC_TOOLCHAIN` when Clang needs a separate GCC
+installation for its linker and runtime libraries.
+
+```sh
+export AARCH64_CLANG=/path/to/clang
+export AARCH64_SYSROOT=/path/to/aarch64/sysroot
+export AARCH64_GCC_TOOLCHAIN=/path/to/aarch64/toolchain
+export QEMU_AARCH64=/path/to/qemu-aarch64
+
+cmake -S . -B build-aarch64 \
+  -DCMAKE_TOOLCHAIN_FILE=cmake/aarch64-toolchain.cmake -DCMAKE_BUILD_TYPE=Release
+cmake --build build-aarch64 --parallel
+cmake --build build-aarch64 --target run microbench
+VLEN=256 scripts/run-benchmarks.sh build-aarch64 simdjson-stage1 1000
+```
+
+The build produces `run-scalar`, `run-neon`, `run-sve2` and their
+`bench-*` counterparts. Scalar kernels are compiled with automatic
+vectorization disabled. The `run` target validates NEON once and SVE2 at
+128, 256, 512, 1024, and 2048 bits by default. `VLENS` overrides this list,
+and `VLEN` selects a width for a microbenchmark or instruction count.
+`VLEN` defaults to 128 bits.
+
+For AArch64 instruction counts, set `QEMU_INSN_PLUGIN` to the plugin built
+for `QEMU_AARCH64`, then run `scripts/count-instructions.sh build-aarch64`
+or pass a workload and iteration count. AArch64 reports total guest
+instructions by default. `QEMU_INSN_MATCHES` adds mnemonic counts when the
+emulator build provides AArch64 disassembly.
+
 ## Microbenchmarks
 
 The suite covers nine application kernels and the membership hotspots in
-*Small-set matching on AArch64 and RISC-V*. Each of the 34 cases supports
-scalar C, plain RVV, mixed Zvmatch, pure `.vx`, and pure `.vs`.
+*Small-set matching on AArch64 and RISC-V*. All 34 cases run on both
+architectures with the same inputs and result checks.
 [SIG Vector #911 attachment](https://lists.riscv.org/g/sig-vector/attachment/911/0/index.html)
+
+The NEON kernels use equality masks, table lookups for the JSON bitmap
+classifiers, and rotated comparisons for full u16 intersection blocks.
+The SVE2 kernels replicate each 128-bit key block across vector segments
+for `MATCH` or `NMATCH`, predicate the final chunk, and store JSON masks
+as packed predicates. The Stage 1 kernel retains the whitespace lookup,
+and the string scanner produces separate quote and backslash masks.
 
 | Workload | Benchmark names | Measured operation |
 |---|---|---|
@@ -230,13 +271,13 @@ VLEN=256 scripts/run-benchmarks.sh build simdjson-stage1 1000
 VLEN=128 scripts/count-instructions.sh build simdjson-stage1 1000
 ```
 
-The five `bench-*` executables accept `[WORKLOAD [ITERATIONS]]` or `--list`
+The `bench-*` executables accept `[WORKLOAD [ITERATIONS]]` or `--list`
 directly. Use `all` to set the iteration count for the whole suite. The default
 scales the iteration count by input size. Each row reports the input size,
 iteration count, elapsed nanoseconds per call, and a result or checksum.
 Input preparation, one warm-up call, and checksumming are outside the timed
-loop. The QEMU script checks that all five implementations produce identical
-results. QEMU timings describe emulation, and its instruction plugin counts
+loop. The QEMU script checks all variants in the build against the scalar
+result. QEMU timings describe emulation, and its instruction plugin counts
 the whole guest process, including setup and reporting.
 
 ## Current Validation
@@ -247,6 +288,12 @@ The 34 microbenchmarks agree across all five implementations at VLEN 128,
 256, 512, and 1024. At VLEN 128, instruction profiling confirms that
 each pure variant executes its selected form in every case. The application
 driver also passes both validation modes at all four VLENs.
+
+The AArch64 validation used the same LLVM build and QEMU 10.2.2. NEON
+and SVE2 match the RISC-V scalar results for all 34 microbenchmarks.
+Both application validation modes pass, including SVE2 at every
+128-bit increment from 128 to 2048 bits. With SVE disabled, the SVE2
+binary raises SIGILL.
 
 ## Historical Validation and Instruction Counts
 

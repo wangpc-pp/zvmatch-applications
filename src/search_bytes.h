@@ -5,7 +5,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#ifdef __riscv_vector
+#if defined(ZVMATCH_NEON) || defined(ZVMATCH_SVE2)
+#include "arm_match.h"
+#elif defined(__riscv_vector)
 #include <riscv_vector.h>
 #ifdef __riscv_zvmatch
 #include "zvmatch_keys.h"
@@ -83,6 +85,34 @@ search_u8(const uint8_t *input, size_t count, const uint8_t *keys,
         return i + (size_t)first;
     }
     i += vl;
+  }
+#elif defined(ZVMATCH_SVE2)
+  svuint8_t key_block = sve_keys_u8(keys, key_count);
+  for (size_t i = 0; i < count; i += svcntb()) {
+    svbool_t active = svwhilelt_b8(i, count);
+    svuint8_t values = svld1_u8(active, input + i);
+    svbool_t hits = search == FIRST_NOT_OF
+                        ? svnmatch_u8(active, values, key_block)
+                        : svmatch_u8(active, values, key_block);
+    if (svptest_any(active, hits))
+      return search == ANY_OF ? i : i + sve_first_u8(active, hits);
+  }
+#elif defined(ZVMATCH_NEON)
+  for (size_t i = 0; i < count;) {
+    size_t lanes = count - i < 16 ? count - i : 16;
+    uint8x16_t hits =
+        neon_match_u8(neon_load_u8(input + i, lanes), keys, key_count);
+    if (search == FIRST_NOT_OF)
+      hits = vmvnq_u8(hits);
+    if (search == ANY_OF && lanes == 16) {
+      if (vmaxvq_u8(hits))
+        return i;
+    } else {
+      unsigned mask = neon_bits_u8(hits, lanes);
+      if (mask)
+        return i + (size_t)__builtin_ctz(mask);
+    }
+    i += lanes;
   }
 #else
   for (size_t i = 0; i < count; ++i) {

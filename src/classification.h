@@ -4,6 +4,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#if defined(ZVMATCH_NEON) || defined(ZVMATCH_SVE2)
+#include "arm_match.h"
+#endif
+
 #ifndef __riscv_vector
 
 static inline uint8_t contains_u8(uint8_t value, const uint8_t *keys,

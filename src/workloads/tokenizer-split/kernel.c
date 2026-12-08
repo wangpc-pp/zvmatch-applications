@@ -14,6 +14,8 @@ void tokenizer_split_bytes(const uint8_t *input, uint8_t *output,
 #else
   classify_u8_single_block(input, output, count, tokenizer_split_keys, 8);
 #endif
+#elif defined(ZVMATCH_NEON) || defined(ZVMATCH_SVE2)
+  arm_classify_u8(input, output, count, tokenizer_split_keys, 8);
 #elif defined(__riscv_vector)
   classify_u8(input, output, count, tokenizer_split_keys, 8);
 #else

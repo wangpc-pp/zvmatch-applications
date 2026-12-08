@@ -13,6 +13,8 @@ void http_delimiter_mask(const uint8_t *input, uint8_t *output, size_t count) {
 #else
   classify_u8_single_block(input, output, count, http_delimiter_keys, 8);
 #endif
+#elif defined(ZVMATCH_NEON) || defined(ZVMATCH_SVE2)
+  arm_classify_u8(input, output, count, http_delimiter_keys, 8);
 #elif defined(__riscv_vector)
   classify_u8(input, output, count, http_delimiter_keys, 8);
 #else

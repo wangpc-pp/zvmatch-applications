@@ -36,6 +36,10 @@ static inline const char *implementation_name(void) {
   return "RVV + Zvmatch";
 #elif defined(__riscv_vector)
   return "RVV without Zvmatch";
+#elif defined(ZVMATCH_NEON)
+  return "AArch64 NEON";
+#elif defined(ZVMATCH_SVE2)
+  return "AArch64 SVE2";
 #else
   return "scalar C reference";
 #endif

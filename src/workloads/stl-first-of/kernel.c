@@ -58,6 +58,25 @@ size_t stl_find_first_u16(const uint16_t *input, size_t count,
       return i + (size_t)first;
     i += vl;
   }
+#elif defined(ZVMATCH_SVE2)
+  svuint16_t key_block = sve_keys_u16(keys, key_count);
+  for (size_t i = 0; i < count; i += svcnth()) {
+    svbool_t active = svwhilelt_b16(i, count);
+    svuint16_t values = svld1_u16(active, input + i);
+    svbool_t hits = svmatch_u16(active, values, key_block);
+    if (svptest_any(active, hits))
+      return i + sve_first_u16(active, hits);
+  }
+#elif defined(ZVMATCH_NEON)
+  for (size_t i = 0; i < count;) {
+    size_t lanes = count - i < 8 ? count - i : 8;
+    uint16x8_t hits =
+        neon_match_u16(neon_load_u16(input + i, lanes), keys, key_count);
+    unsigned mask = neon_bits_u16(hits, lanes);
+    if (mask)
+      return i + (size_t)__builtin_ctz(mask);
+    i += lanes;
+  }
 #else
   for (size_t i = 0; i < count; ++i)
     for (size_t k = 0; k < key_count; ++k)

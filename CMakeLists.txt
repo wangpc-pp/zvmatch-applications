@@ -7,7 +7,11 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
 option(ZVMATCH_APPLICATIONS_STATIC_LINK
-       "Link the RISC-V test executables statically" ON)
+       "Link the test executables statically" ON)
+
+if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
+  set(isa_options -menable-experimental-extensions)
+endif()
 
 file(GLOB benchmark_cases CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/src/workloads/*/bench/*.c")
@@ -37,7 +41,7 @@ function(add_application_runner target driver march)
     PRIVATE
       -O2
       -march=${march}
-      -menable-experimental-extensions
+      ${isa_options}
       -Wall
       -Wextra
       -Werror)
@@ -45,7 +49,7 @@ function(add_application_runner target driver march)
     ${target}
     PRIVATE
       -march=${march}
-      -menable-experimental-extensions)
+      ${isa_options})
 
   if(ZVMATCH_APPLICATIONS_STATIC_LINK)
     target_link_options(${target} PRIVATE -static)
@@ -58,24 +62,34 @@ function(add_application_variant name march)
     bench-${name} src/bench/bench.c ${march}
     ${benchmark_cases} ${workload_kernels})
   target_include_directories(bench-${name} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/bench")
+  if(ARGN)
+    target_compile_definitions(run-${name} PRIVATE ${ARGN})
+    target_compile_definitions(bench-${name} PRIVATE ${ARGN})
+  endif()
+  set(run_targets ${run_targets} run-${name} PARENT_SCOPE)
+  set(bench_targets ${bench_targets} bench-${name} PARENT_SCOPE)
 endfunction()
 
-add_application_variant(scalar rv64gc)
-add_application_variant(rvv rv64gcv)
-add_application_variant(zvmatch rv64gcv_zvmatch0p1)
-add_application_variant(zvmatch-vx rv64gcv_zvmatch0p1)
-add_application_variant(zvmatch-vs rv64gcv_zvmatch0p1)
-target_compile_definitions(run-zvmatch-vx PRIVATE ZVMATCH_VX_ONLY)
-target_compile_definitions(bench-zvmatch-vx PRIVATE ZVMATCH_VX_ONLY)
-target_compile_definitions(run-zvmatch-vs PRIVATE ZVMATCH_VS_ONLY)
-target_compile_definitions(bench-zvmatch-vs PRIVATE ZVMATCH_VS_ONLY)
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
+  add_application_variant(scalar armv8-a)
+  target_compile_options(run-scalar PRIVATE -fno-vectorize -fno-slp-vectorize)
+  target_compile_options(bench-scalar PRIVATE -fno-vectorize -fno-slp-vectorize)
+  add_application_variant(neon armv8-a ZVMATCH_NEON)
+  add_application_variant(sve2 armv8.5-a+sve2 ZVMATCH_SVE2)
+else()
+  add_application_variant(scalar rv64gc)
+  add_application_variant(rvv rv64gcv)
+  add_application_variant(zvmatch rv64gcv_zvmatch0p1)
+  add_application_variant(zvmatch-vx rv64gcv_zvmatch0p1 ZVMATCH_VX_ONLY)
+  add_application_variant(zvmatch-vs rv64gcv_zvmatch0p1 ZVMATCH_VS_ONLY)
+endif()
 
 add_custom_target(
   run
   COMMAND
     "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run-qemu.sh"
     "${CMAKE_CURRENT_BINARY_DIR}"
-  DEPENDS run-scalar run-rvv run-zvmatch run-zvmatch-vx run-zvmatch-vs
+  DEPENDS ${run_targets}
   USES_TERMINAL)
 
 add_custom_target(
@@ -83,7 +97,7 @@ add_custom_target(
   COMMAND
     "${CMAKE_CURRENT_SOURCE_DIR}/scripts/count-instructions.sh"
     "${CMAKE_CURRENT_BINARY_DIR}"
-  DEPENDS run-scalar run-rvv run-zvmatch run-zvmatch-vx run-zvmatch-vs
+  DEPENDS ${run_targets}
   USES_TERMINAL)
 
 add_custom_target(
@@ -91,5 +105,5 @@ add_custom_target(
   COMMAND
     "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run-benchmarks.sh"
     "${CMAKE_CURRENT_BINARY_DIR}"
-  DEPENDS bench-scalar bench-rvv bench-zvmatch bench-zvmatch-vx bench-zvmatch-vs
+  DEPENDS ${bench_targets}
   USES_TERMINAL)

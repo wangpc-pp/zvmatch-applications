@@ -12,6 +12,8 @@ void csv_delimiter_mask(const uint8_t *input, uint8_t *output, size_t count) {
 #else
   classify_u8_single_block(input, output, count, csv_keys, 4);
 #endif
+#elif defined(ZVMATCH_NEON) || defined(ZVMATCH_SVE2)
+  arm_classify_u8(input, output, count, csv_keys, 4);
 #elif defined(__riscv_vector)
   classify_u8(input, output, count, csv_keys, 4);
 #else

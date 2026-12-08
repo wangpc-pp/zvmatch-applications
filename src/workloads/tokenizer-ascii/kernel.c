@@ -25,6 +25,9 @@ void tokenizer_bert_ascii_boundaries(const uint8_t *input, uint8_t *output,
   classify_u8_vs(input, output, count, tokenizer_ascii_keys,
                  tokenizer_ascii_key_count, 3);
 #endif
+#elif defined(ZVMATCH_NEON) || defined(ZVMATCH_SVE2)
+  arm_classify_u8(input, output, count, tokenizer_ascii_keys,
+                  tokenizer_ascii_key_count);
 #elif defined(__riscv_vector)
   classify_u8(input, output, count, tokenizer_ascii_keys,
               tokenizer_ascii_key_count);

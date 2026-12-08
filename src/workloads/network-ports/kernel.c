@@ -13,6 +13,8 @@ void network_port_membership(const uint16_t *input, uint16_t *output,
 #else
   classify_u16_single_block(input, output, count, network_port_keys, 4);
 #endif
+#elif defined(ZVMATCH_NEON) || defined(ZVMATCH_SVE2)
+  arm_classify_u16(input, output, count, network_port_keys, 4);
 #elif defined(__riscv_vector)
   classify_u16(input, output, count, network_port_keys, 4);
 #else

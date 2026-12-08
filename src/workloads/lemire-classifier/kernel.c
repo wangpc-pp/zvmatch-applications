@@ -1,7 +1,8 @@
 #include "json_bitmap.h"
 #include "workloads.h"
 
-#if defined(__riscv_vector) && !defined(__riscv_zvmatch)
+#if (defined(__riscv_vector) && !defined(__riscv_zvmatch)) ||                  \
+    defined(ZVMATCH_NEON)
 // Class bits 0 through 4 are brackets/braces, comma, colon, TAB/LF/CR
 // and space. A byte belongs only if both nibbles carry that class bit.
 static const uint8_t lemire_low[16] = {
@@ -44,6 +45,21 @@ void lemire_classifier(const uint8_t *input, size_t count, uint8_t *operators,
     i += vl;
   }
   clear_bitmap_tail(count, operators, whitespace);
+#elif defined(ZVMATCH_SVE2)
+  sve_json_bitmaps(input, count, operators, whitespace);
+#elif defined(ZVMATCH_NEON)
+  uint8x16_t low = vld1q_u8(lemire_low);
+  uint8x16_t high = vld1q_u8(lemire_high);
+  for (size_t i = 0; i < count; i += 16) {
+    size_t lanes = count - i < 16 ? count - i : 16;
+    uint8x16_t values = neon_load_u8(input + i, lanes);
+    uint8x16_t lo = vqtbl1q_u8(low, vandq_u8(values, vdupq_n_u8(15)));
+    uint8x16_t hi = vqtbl1q_u8(high, vshrq_n_u8(values, 4));
+    uint8x16_t classes = vandq_u8(lo, hi);
+    uint8x16_t op = vtstq_u8(classes, vdupq_n_u8(7));
+    uint8x16_t ws = vcgtq_u8(classes, vdupq_n_u8(7));
+    neon_store_bitmaps(operators + i / 8, whitespace + i / 8, op, ws, lanes);
+  }
 #else
   scalar_json_bitmaps(input, count, operators, whitespace, false);
 #endif

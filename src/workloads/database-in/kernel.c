@@ -22,6 +22,8 @@ void database_u16_membership(const uint16_t *input, uint16_t *output,
 #else
   classify_u16_vs(input, output, count, database_keys, database_key_count, 2);
 #endif
+#elif defined(ZVMATCH_NEON) || defined(ZVMATCH_SVE2)
+  arm_classify_u16(input, output, count, database_keys, database_key_count);
 #elif defined(__riscv_vector)
   classify_u16(input, output, count, database_keys, database_key_count);
 #else
