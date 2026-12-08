@@ -11,22 +11,6 @@ enum {
   JSON_CLASS_QUOTE_OR_ESCAPE = 4,
 };
 
-extern const uint8_t tokenizer_ascii_keys[];
-extern const size_t tokenizer_ascii_key_count;
-extern const uint16_t tokenizer_whitespace_keys[];
-extern const size_t tokenizer_whitespace_key_count;
-extern const uint8_t tokenizer_split_keys[8];
-extern const uint8_t csv_keys[8];
-extern const uint8_t json_structural_keys[8];
-extern const uint8_t json_whitespace_keys[8];
-extern const uint8_t json_quote_escape_keys[8];
-extern const uint8_t http_delimiter_keys[8];
-extern const uint16_t database_keys[];
-extern const size_t database_key_count;
-extern const uint8_t palette_keys[];
-extern const size_t palette_key_count;
-extern const uint16_t network_port_keys[4];
-
 static inline const char *implementation_name(void) {
 #ifdef ZVMATCH_VX_ONLY
   return "RVV + Zvmatch (.vx only)";

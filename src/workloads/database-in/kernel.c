@@ -1,13 +1,6 @@
 #include "classification.h"
+#include "keys.h"
 #include "workloads.h"
-
-const uint16_t database_keys[] = {
-    UINT16_C(7),     UINT16_C(42),    UINT16_C(99),    UINT16_C(256),
-    UINT16_C(1024),  UINT16_C(4096),  UINT16_C(8191),  UINT16_C(12345),
-    UINT16_C(16384), UINT16_C(32767), UINT16_C(49152), UINT16_C(65521),
-};
-const size_t database_key_count =
-    sizeof(database_keys) / sizeof(database_keys[0]);
 
 void database_u16_membership(const uint16_t *input, uint16_t *output,
                              size_t count) {

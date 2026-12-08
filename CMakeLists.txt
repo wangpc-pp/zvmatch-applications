@@ -35,7 +35,10 @@ set_source_files_properties(
 
 function(add_application_runner target driver march)
   add_executable(${target} ${driver} ${ARGN})
-  target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+  target_include_directories(
+    ${target}
+    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/common")
   target_compile_options(
     ${target}
     PRIVATE

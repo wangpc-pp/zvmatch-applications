@@ -1,5 +1,6 @@
-#include "workloads.h"
+#include "../keys.h"
 #include "bench.h"
+#include "workloads.h"
 
 enum { ELEMENTS = APPLICATION_COUNT };
 

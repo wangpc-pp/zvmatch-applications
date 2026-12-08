@@ -119,14 +119,16 @@ and the three JSON classes so their keys can remain in scalar registers.
 
 ## Project Layout
 
-- `src/workloads/*/kernel.c`: workload key sets and implementations for
-  scalar C, RVV, Zvmatch, NEON, and SVE2;
+- `src/workloads/*/kernel.c`: implementations for scalar C, RVV, Zvmatch,
+  NEON, and SVE2;
+- `src/workloads/*/keys.h`: each workload's key set;
 - `src/workloads/*/bench/`: one source file per microbenchmark, named after its CLI case;
 - `src/bench/`: common benchmark driver, fixtures, and case registry;
 - `src/run.c`: deterministic validation driver and short-input boundary tests;
-- `src/workloads.h`: kernel interfaces;
-- `src/classification.h`, `src/search_bytes.h`, `src/json_bitmap.h`,
-  `src/zvmatch_keys.h`, and `src/arm_match.h`: shared SIMD helpers;
+- `src/common/workloads.h`: kernel interfaces;
+- `src/common/classification.h`, `src/common/search_bytes.h`,
+  `src/common/bitmap.h`, `src/common/zvmatch_keys.h`, and
+  `src/common/arm_match.h`: shared SIMD helpers;
 - `cmake/*-toolchain.cmake`: RISC-V and AArch64 cross-compilation;
 - `scripts/run-qemu.sh`: multi-VLEN execution and feature-gate test;
 - `scripts/run-benchmarks.sh`: timing and cross-implementation result checks;
@@ -294,6 +296,23 @@ and SVE2 match the RISC-V scalar results for all 34 microbenchmarks.
 Both application validation modes pass, including SVE2 at every
 128-bit increment from 128 to 2048 bits. With SVE disabled, the SVE2
 binary raises SIGILL.
+
+The final layout keeps each workload's keys and kernels under
+`src/workloads/`; only the cross-workload SIMD helpers are in `src/common/`.
+At VLEN=128 and 1000 iterations, total guest instruction counts are:
+
+| Workload | RV scalar | RVV | Zvmatch | `.vx` only | `.vs` only | Arm scalar | NEON | SVE2 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| simdjson-stage1 | 70893781 | 5574982 | 4802095 | 4802111 | 4807139 | 55321037 | 10987589 | 5103708 |
+| simsimd-1024x1024 | 26288506 | 9762454 | 5150842 | 10663327 | 5150811 | 24747707 | 8113015 | 4514357 |
+| arm-any-miss | 1247230127 | 103301514 | 41822076 | 41821974 | 41804822 | 1706297900 | 127804846 | 29368476 |
+
+The complete application run at VLEN=128 executes 3069141 instructions in
+the RISC-V scalar build, 1944428 with plain RVV, and 1917531 with Zvmatch.
+The AArch64 application totals are 3266846 for scalar, 2100432 for NEON,
+and 1991824 for SVE2. These totals include guest startup, input setup, and
+reporting, so they describe functional instruction counts rather than
+hardware throughput.
 
 ## Historical Validation and Instruction Counts
 

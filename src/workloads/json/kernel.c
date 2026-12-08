@@ -1,14 +1,6 @@
 #include "classification.h"
+#include "keys.h"
 #include "workloads.h"
-
-const uint8_t json_structural_keys[8] = {'{', '}', '[', ']',
-                                         ',', ':', '{', '{'};
-
-const uint8_t json_whitespace_keys[8] = {' ', '\t', '\r', '\n',
-                                         ' ', ' ',  ' ',  ' '};
-
-const uint8_t json_quote_escape_keys[8] = {'"', '\\', '"', '"',
-                                           '"', '"',  '"', '"'};
 
 void json_classify(const uint8_t *input, uint8_t *output, size_t count) {
 #ifdef __riscv_zvmatch

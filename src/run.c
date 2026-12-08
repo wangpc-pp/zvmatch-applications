@@ -5,6 +5,15 @@
 #include <string.h>
 
 #include "workloads.h"
+#include "workloads/csv/keys.h"
+#include "workloads/database-in/keys.h"
+#include "workloads/http/keys.h"
+#include "workloads/image-palette/keys.h"
+#include "workloads/json/keys.h"
+#include "workloads/network-ports/keys.h"
+#include "workloads/tokenizer-ascii/keys.h"
+#include "workloads/tokenizer-split/keys.h"
+#include "workloads/tokenizer-unicode/keys.h"
 
 #define ARRAY_SIZE(array) (sizeof(array) / sizeof((array)[0]))
 

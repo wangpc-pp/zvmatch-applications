@@ -1,7 +1,6 @@
 #include "classification.h"
+#include "keys.h"
 #include "workloads.h"
-
-const uint8_t csv_keys[8] = {',', '\r', '\n', '"', ',', ',', ',', ','};
 
 void csv_delimiter_mask(const uint8_t *input, uint8_t *output, size_t count) {
 #ifdef __riscv_zvmatch

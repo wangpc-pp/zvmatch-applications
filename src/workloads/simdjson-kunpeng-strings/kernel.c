@@ -1,13 +1,18 @@
-#include "json_bitmap.h"
+#include "bitmap.h"
 #include "workloads.h"
+
+#if defined(ZVMATCH_VS_ONLY) || defined(ZVMATCH_VX_ONLY) ||                    \
+    (!defined(__riscv_vector) && !defined(ZVMATCH_SVE2) &&                     \
+     !defined(ZVMATCH_NEON))
+static const uint8_t quote_escape_keys[2] = {'"', '\\'};
+#endif
 
 void kunpeng_string_masks(const uint8_t *input, size_t count, uint8_t *quotes,
                           uint8_t *backslashes) {
 #ifdef __riscv_vector
 #if defined(ZVMATCH_VS_ONLY) || defined(ZVMATCH_VX_ONLY)
-  zvmatch_u8_keys_t quote_keys = prepare_u8_keys(json_quote_escape_keys, 1);
-  zvmatch_u8_keys_t backslash_keys =
-      prepare_u8_keys(json_quote_escape_keys + 1, 1);
+  zvmatch_u8_keys_t quote_keys = prepare_u8_keys(quote_escape_keys, 1);
+  zvmatch_u8_keys_t backslash_keys = prepare_u8_keys(quote_escape_keys + 1, 1);
 #endif
   size_t vlmax = __riscv_vsetvlmax_e8m1();
   for (size_t i = 0; i < count;) {
@@ -46,6 +51,7 @@ void kunpeng_string_masks(const uint8_t *input, size_t count, uint8_t *quotes,
                        lanes);
   }
 #else
-  scalar_json_bitmaps(input, count, quotes, backslashes, true);
+  scalar_bitmaps(input, count, quotes, backslashes, quote_escape_keys, 1,
+                 quote_escape_keys + 1, 1);
 #endif
 }

@@ -1,13 +1,6 @@
 #include "classification.h"
+#include "keys.h"
 #include "workloads.h"
-
-const uint8_t tokenizer_ascii_keys[] = {
-    '\t', '\n', '\v', '\f', '\r', ' ', '!', '"', '#', '$', '%', '&', '\'',
-    '(',  ')',  '*',  '+',  ',',  '-', '.', '/', ':', ';', '<', '=', '>',
-    '?',  '@',  '[',  '\\', ']',  '^', '_', '`', '{', '|', '}', '~',
-};
-const size_t tokenizer_ascii_key_count =
-    sizeof(tokenizer_ascii_keys) / sizeof(tokenizer_ascii_keys[0]);
 
 void tokenizer_bert_ascii_boundaries(const uint8_t *input, uint8_t *output,
                                      size_t count) {

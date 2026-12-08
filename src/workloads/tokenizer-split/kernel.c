@@ -1,8 +1,6 @@
 #include "classification.h"
+#include "keys.h"
 #include "workloads.h"
-
-const uint8_t tokenizer_split_keys[8] = {' ', '\t', '\n', '\r',
-                                         ',', ':',  '"',  '\\'};
 
 void tokenizer_split_bytes(const uint8_t *input, uint8_t *output,
                            size_t count) {

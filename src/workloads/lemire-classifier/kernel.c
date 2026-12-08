@@ -1,5 +1,12 @@
-#include "json_bitmap.h"
+#include "bitmap.h"
 #include "workloads.h"
+
+#if defined(__riscv_zvmatch) || defined(ZVMATCH_SVE2) ||                       \
+    (!defined(__riscv_vector) && !defined(ZVMATCH_NEON))
+static const uint8_t structural_keys[8] = {'{', '}', '[', ']',
+                                           ',', ':', '{', '{'};
+static const uint8_t whitespace_keys[4] = {' ', '\t', '\r', '\n'};
+#endif
 
 #if (defined(__riscv_vector) && !defined(__riscv_zvmatch)) ||                  \
     defined(ZVMATCH_NEON)
@@ -17,8 +24,8 @@ void lemire_classifier(const uint8_t *input, size_t count, uint8_t *operators,
                        uint8_t *whitespace) {
 #ifdef __riscv_vector
 #ifdef __riscv_zvmatch
-  zvmatch_u8_keys_t operator_keys = prepare_u8_keys(json_structural_keys, 6);
-  zvmatch_u8_keys_t space_keys = prepare_u8_keys(json_whitespace_keys, 4);
+  zvmatch_u8_keys_t operator_keys = prepare_u8_keys(structural_keys, 6);
+  zvmatch_u8_keys_t space_keys = prepare_u8_keys(whitespace_keys, 4);
 #else
   vuint8m1_t low = __riscv_vle8_v_u8m1(lemire_low, 16);
   vuint8m1_t high = __riscv_vle8_v_u8m1(lemire_high, 16);
@@ -46,7 +53,8 @@ void lemire_classifier(const uint8_t *input, size_t count, uint8_t *operators,
   }
   clear_bitmap_tail(count, operators, whitespace);
 #elif defined(ZVMATCH_SVE2)
-  sve_json_bitmaps(input, count, operators, whitespace);
+  sve_bitmaps(input, count, operators, whitespace, structural_keys, 6,
+              whitespace_keys, 4);
 #elif defined(ZVMATCH_NEON)
   uint8x16_t low = vld1q_u8(lemire_low);
   uint8x16_t high = vld1q_u8(lemire_high);
@@ -61,6 +69,7 @@ void lemire_classifier(const uint8_t *input, size_t count, uint8_t *operators,
     neon_store_bitmaps(operators + i / 8, whitespace + i / 8, op, ws, lanes);
   }
 #else
-  scalar_json_bitmaps(input, count, operators, whitespace, false);
+  scalar_bitmaps(input, count, operators, whitespace, structural_keys, 6,
+                 whitespace_keys, 4);
 #endif
 }

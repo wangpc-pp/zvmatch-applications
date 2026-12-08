@@ -1,8 +1,6 @@
 #include "classification.h"
+#include "keys.h"
 #include "workloads.h"
-
-const uint8_t http_delimiter_keys[8] = {' ', '\t', '\r', '\n',
-                                        ':', ';',  ',',  '='};
 
 void http_delimiter_mask(const uint8_t *input, uint8_t *output, size_t count) {
 #ifdef __riscv_zvmatch
