@@ -10,12 +10,12 @@ option(ZVMATCH_APPLICATIONS_STATIC_LINK
        "Link the RISC-V test executables statically" ON)
 
 set_source_files_properties(
-  run.c
+  src/run.c
   PROPERTIES COMPILE_OPTIONS "-fno-vectorize;-fno-slp-vectorize")
 
 function(add_application_runner target implementation march)
-  add_executable(${target} run.c keysets.c ${implementation})
-  target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+  add_executable(${target} src/run.c src/keysets.c src/${implementation})
+  target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
   target_compile_options(
     ${target}
     PRIVATE

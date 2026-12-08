@@ -122,18 +122,18 @@ and the three JSON classes so their keys can remain in scalar registers.
 
 ## Project Layout
 
-- `applications.h`: common workload API;
-- `keysets.c`: shared character/value sets;
-- `reference.c`: scalar reference implementation;
-- `rvv_without_zvmatch.c`: ordinary RVV comparison;
-- `rvv_with_zvmatch.c`: Zvmatch implementation, choosing `.vs` or `.vx`;
-- `rvv_with_zvmatch_vx.c`: Zvmatch implementation using only `.vx`;
-- `run.c`: deterministic validation driver and short-input boundary tests;
+- `src/applications.h`: common workload API;
+- `src/keysets.c`: shared character/value sets;
+- `src/reference.c`: scalar reference implementation;
+- `src/rvv_without_zvmatch.c`: ordinary RVV comparison;
+- `src/rvv_with_zvmatch.c`: Zvmatch implementation, choosing `.vs` or `.vx`;
+- `src/rvv_with_zvmatch_vx.c`: Zvmatch implementation using only `.vx`;
+- `src/run.c`: deterministic validation driver and short-input boundary tests;
 - `cmake/riscv64-toolchain.cmake`: environment-driven cross-compilation;
 - `scripts/run-qemu.sh`: multi-VLEN execution and feature-gate test;
 - `scripts/count-instructions.sh`: QEMU plugin instruction profiling.
 
-`run.c` is compiled with loop and SLP vectorization disabled. This keeps the
+`src/run.c` is compiled with loop and SLP vectorization disabled. This keeps the
 dynamic vector instruction counts focused on the explicit application kernels
 rather than on checksum and verification loops.
 
