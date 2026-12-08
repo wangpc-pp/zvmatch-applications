@@ -153,6 +153,13 @@ static int run_tokenizer_whitespace(void) {
                     tokenizer_whitespace_key_count);
 }
 
+static int run_tokenizer_split(void) {
+  fill_byte_input(UINT32_C(0x9e3779b9));
+  memcpy(byte_input, tokenizer_split_keys, sizeof(tokenizer_split_keys));
+  tokenizer_split_bytes(byte_input, byte_output, TEST_COUNT);
+  return verify_u8("Tokenizer Split bytes", tokenizer_split_keys, 8);
+}
+
 static int run_csv(void) {
   static const char sample[] =
       "name,language,quote\r\nAda,C,\"hello, vectors\"\r\n";
@@ -253,21 +260,15 @@ static const size_t short_counts[] = {
     63, 64, 65, 127, 128, 129, 255, 256, 257, 511, 512, 513,
 };
 
-static int run_short_u8(const char *name,
-                        void (*classify)(const uint8_t *, uint8_t *, size_t),
-                        const uint8_t *keys, size_t key_count) {
-  for (size_t index = 0; index != TEST_COUNT; ++index)
-    byte_input[index] = index < 2 * key_count
-                            ? (index % 2 ? 0 : keys[key_count - 1 - index / 2])
-                            : (uint8_t)(index - 2 * key_count);
+static int verify_short_u8(const char *name,
+                           void (*classify)(const uint8_t *, uint8_t *, size_t),
+                           const uint8_t *reference) {
   for (size_t test = 0; test != ARRAY_SIZE(short_counts); ++test) {
     size_t count = short_counts[test];
     memset(byte_output, 0xa5, sizeof(byte_output));
     classify(byte_input, byte_output, count);
     for (size_t index = 0; index != TEST_COUNT; ++index) {
-      uint8_t expected = index < count
-                             ? contains_u8(byte_input[index], keys, key_count)
-                             : UINT8_C(0xa5);
+      uint8_t expected = index < count ? reference[index] : UINT8_C(0xa5);
       if (byte_output[index] != expected) {
         fprintf(stderr,
                 "%s short-input mismatch: count=%zu index=%zu "
@@ -279,6 +280,28 @@ static int run_short_u8(const char *name,
   }
   printf("  %-31s PASS, %zu input lengths\n", name, ARRAY_SIZE(short_counts));
   return 0;
+}
+
+static int run_short_u8(const char *name,
+                        void (*classify)(const uint8_t *, uint8_t *, size_t),
+                        const uint8_t *keys, size_t key_count) {
+  uint8_t reference[TEST_COUNT];
+  for (size_t index = 0; index != TEST_COUNT; ++index) {
+    byte_input[index] = index < 2 * key_count
+                            ? (index % 2 ? 0 : keys[key_count - 1 - index / 2])
+                            : (uint8_t)(index - 2 * key_count);
+    reference[index] = contains_u8(byte_input[index], keys, key_count);
+  }
+  return verify_short_u8(name, classify, reference);
+}
+
+static int run_short_json(void) {
+  uint8_t reference[TEST_COUNT];
+  for (size_t index = 0; index != TEST_COUNT; ++index) {
+    byte_input[index] = (uint8_t)index;
+    reference[index] = json_expected(byte_input[index]);
+  }
+  return verify_short_u8("JSON classification", json_classify, reference);
 }
 
 static int run_short_u16(const char *name,
@@ -317,10 +340,18 @@ static int run_short_inputs(void) {
       run_short_u16("Tokenizer Unicode whitespace",
                     tokenizer_unicode_whitespace, tokenizer_whitespace_keys,
                     tokenizer_whitespace_key_count) ||
+      run_short_u8("Tokenizer Split bytes", tokenizer_split_bytes,
+                   tokenizer_split_keys, 8) ||
+      run_short_u8("CSV delimiter scan", csv_delimiter_mask, csv_keys, 4) ||
+      run_short_json() ||
+      run_short_u8("HTTP delimiter scan", http_delimiter_mask,
+                   http_delimiter_keys, 8) ||
       run_short_u16("Database IN-list", database_u16_membership, database_keys,
                     database_key_count) ||
       run_short_u8("Image palette membership", image_palette_membership,
-                   palette_keys, palette_key_count))
+                   palette_keys, palette_key_count) ||
+      run_short_u16("Network port membership", network_port_membership,
+                    network_port_keys, 4))
     return 1;
   puts("All short-input tests passed");
   return 0;
@@ -337,9 +368,9 @@ int main(int argc, char **argv) {
   printf("Running %s application tests with %u elements\n",
          implementation_name(), TEST_COUNT);
 
-  if (run_tokenizer_ascii() || run_tokenizer_whitespace() || run_csv() ||
-      run_json() || run_http() || run_database() || run_palette() ||
-      run_network_ports())
+  if (run_tokenizer_ascii() || run_tokenizer_whitespace() ||
+      run_tokenizer_split() || run_csv() || run_json() || run_http() ||
+      run_database() || run_palette() || run_network_ports())
     return 1;
 
   puts("All application tests passed");
