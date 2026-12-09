@@ -15,15 +15,12 @@ BUILD_DIR=${1:-${BUILD_DIR:-build}}
 : "${QEMU_INSN_PLUGIN:?Set QEMU_INSN_PLUGIN to the QEMU libinsn.so plugin}"
 
 VLEN=${VLEN:-128}
-DEFAULT_MATCHES="vmmatch.vs vmmatch.vx vmseq vmor.mm vmerge vle8.v vle16.v vse8.v vse16.v vsetvli"
-runner=run
+DEFAULT_MATCHES="vmmatch.vs vmmatch.vx vmseq vmsne vfirst.m vcpop.m vsm.v vrgather.vv"
 args=()
 if [[ $# -gt 1 ]]; then
-  runner=bench
   args=("${@:2}")
-  DEFAULT_MATCHES="vmmatch.vs vmmatch.vx vmseq vmsne vfirst.m vcpop.m vsm.v vrgather.vv"
 fi
-set_qemu_variants "${runner}" "${VLEN}"
+set_qemu_variants bench "${VLEN}"
 if [[ ${qemu_arch} == aarch64 ]]; then
   DEFAULT_MATCHES=""
 fi
@@ -59,7 +56,7 @@ for index in "${!names[@]}"; do
     -cpu "${cpus[index]}" \
     -plugin "${QEMU_INSN_PLUGIN},${plugin_arguments}" \
     -d plugin \
-    "${BUILD_DIR}/${runner}-${names[index]}" "${args[@]}" \
+    "${BUILD_DIR}/bench-${names[index]}" "${args[@]}" \
     >/dev/null 2>"${log_file}"; then
     echo "error: QEMU instruction profiling failed for ${names[index]}" >&2
     cat "${log_file}" >&2

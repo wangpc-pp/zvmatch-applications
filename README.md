@@ -8,9 +8,8 @@ cases. [SIG Vector #911 attachment](https://lists.riscv.org/g/sig-vector/attachm
 
 ## Workloads
 
-The nine application kernels use 4099 elements with fixed examples and
-deterministic randomized inputs. The remaining cases are microbenchmarks
-from the membership hotspots in *Small-set matching on AArch64 and RISC-V*.
+Every case has a fixed example or a deterministic randomized input. The
+membership hotspots come from *Small-set matching on AArch64 and RISC-V*.
 See `TOKENIZERS.md` for the tokenizer analysis.
 
 | Case | Elements | Operation |
@@ -121,16 +120,16 @@ export QEMU_AARCH64=/path/to/qemu-aarch64
 cmake -S . -B build-aarch64 \
   -DCMAKE_TOOLCHAIN_FILE=cmake/aarch64-toolchain.cmake -DCMAKE_BUILD_TYPE=Release
 cmake --build build-aarch64 --parallel
-cmake --build build-aarch64 --target run microbench
+cmake --build build-aarch64 --target check microbench
 ```
 
 Static linking is enabled by default; disable it with
-`-DZVMATCH_APPLICATIONS_STATIC_LINK=OFF`. The `run` target checks default
-and `--short` validation for every variant. RISC-V runs plain RVV and the
-three Zvmatch binaries at VLEN 128, 256, 512, and 1024. AArch64 runs NEON
-once and SVE2 at every 128-bit width from 128 to 2048. Each build also
-checks that the extension-gated binaries raise SIGILL when the feature is
-disabled.
+`-DZVMATCH_APPLICATIONS_STATIC_LINK=OFF`. The `check` target runs
+`bench-* --check` for every variant. RISC-V checks plain RVV and the
+three Zvmatch binaries at VLEN 128, 256, 512, and 1024. AArch64 checks
+NEON once and SVE2 at every 128-bit width from 128 to 2048. Each build
+also checks that the extension-gated binaries raise SIGILL when the
+feature is disabled.
 
 The QEMU instruction plugin builds with:
 
@@ -143,14 +142,14 @@ export QEMU_INSN_PLUGIN=/path/to/qemu/build/tests/tcg/plugins/libinsn.so
 
 - `src/workloads/*/kernel.c`: scalar, RVV, Zvmatch, NEON, and SVE2 kernels;
 - `src/workloads/*/keys.h`: each workload's key set;
-- `src/workloads/*/bench/`: one microbenchmark source per CLI case;
-- `src/bench/`: benchmark driver, fixtures, and case registry;
-- `src/run.c`: application validation and short-input tests;
+- `src/workloads/*/bench/`: one source per CLI case, with its input and
+  plain C reference;
+- `src/bench/`: benchmark driver, shared reference helpers, and case registry;
 - `src/common/`: shared kernel interfaces and SIMD helpers;
 - `cmake/*-toolchain.cmake`: RISC-V and AArch64 cross-compilation;
 - `scripts/`: execution, result comparison, and instruction profiling.
 
-`src/run.c` and the benchmark driver are compiled with loop and SLP
+The benchmark driver and the case files are compiled with loop and SLP
 vectorization disabled, so the counted instructions come from the explicit
 workload kernels.
 
@@ -207,11 +206,19 @@ only because that build does not give the plugin AArch64 disassembly.
 
 Validation used the Zvmatch 0.1 draft, the local LLVM build with Zvmatch
 intrinsics, and the local QEMU build with Zvmatch support.
-All 34 microbenchmarks agree across the five RISC-V variants at VLEN 128,
-256, 512, and 1024, and across the three AArch64 variants at every 128-bit
-SVE width from 128 to 2048. Both application validation modes pass at
-every width. Zvmatch binaries raise SIGILL with `zvmatch=false`; the SVE2
-binary raises SIGILL with `sve=off`.
+
+`bench-* --check` runs each case at the boundary lengths 0, 1, 3, 7, 8, 9,
+and so on up to the case's element count. Before each run it fills the
+output buffers with `0xa5`, then compares the result and the whole output
+buffer against the case's `reference` function, a plain C implementation
+next to the case. A length is capped at the case's element count because
+some kernels handle a single vector block by contract.
+
+All 34 cases pass in the five RISC-V variants at VLEN 128, 256, 512, and
+1024 and in the three AArch64 variants at every 128-bit SVE width from 128
+to 2048. The timed results also agree across variants at every width.
+Zvmatch binaries raise SIGILL with `zvmatch=false`; the SVE2 binary raises
+SIGILL with `sve=off`.
 
 To reproduce one case:
 
@@ -222,7 +229,7 @@ VLEN=256 scripts/run-benchmarks.sh build simdjson-stage1 1000
 VLEN=128 scripts/count-instructions.sh build simdjson-stage1 1000
 ```
 
-`bench-*` accepts `[WORKLOAD [ITERATIONS]]` or `--list`. Without an
-iteration count it processes about one million elements per case, with a
-minimum of four iterations. Input preparation, one warm-up call, and
-checksumming stay outside the timed loop.
+`bench-*` accepts `[WORKLOAD [ITERATIONS]]`, `--list`, or `--check`.
+Without an iteration count it processes about one million elements per
+case, with a minimum of four iterations. Input preparation, one warm-up
+call, and checksumming stay outside the timed loop.
