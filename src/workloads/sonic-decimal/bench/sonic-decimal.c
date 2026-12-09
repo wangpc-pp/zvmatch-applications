@@ -10,8 +10,20 @@ static void prepare(void) {
   repeat_text(input, ELEMENTS, "12345678901234567;xyz");
 }
 
-static uint64_t run(void) {
-  return sonic_decimal(input, ELEMENTS, &digits_consumed);
+static uint64_t run(size_t count) {
+  return sonic_decimal(input, count, &digits_consumed);
+}
+
+static uint64_t reference(size_t count) {
+  size_t digits = 0;
+  uint64_t value = 0;
+  while (digits < count && digits < 19 && input[digits] >= '0' &&
+         input[digits] <= '9') {
+    value = value * 10 + (uint64_t)(input[digits] - '0');
+    ++digits;
+  }
+  digits_consumed = digits;
+  return value;
 }
 
 const struct benchmark benchmark_sonic_decimal = {
@@ -19,6 +31,7 @@ const struct benchmark benchmark_sonic_decimal = {
     .count = ELEMENTS,
     .prepare = prepare,
     .run = run,
+    .reference = reference,
     .output_kind = DECIMAL,
     .output.digits_consumed = &digits_consumed,
 };

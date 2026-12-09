@@ -1,3 +1,4 @@
+#include "../keys.h"
 #include "bench.h"
 #include "workloads.h"
 
@@ -13,8 +14,14 @@ static void prepare(void) {
     input[i] = 1 + next_random(&random) % 127;
 }
 
-static uint64_t run(void) {
-  lemire_classifier(input, ELEMENTS, first, second);
+static uint64_t run(size_t count) {
+  lemire_classifier(input, count, first, second);
+  return 0;
+}
+
+static uint64_t reference(size_t count) {
+  ref_bitmaps(input, count, first, second, structural_keys, 6, whitespace_keys,
+              4);
   return 0;
 }
 
@@ -23,6 +30,7 @@ const struct benchmark benchmark_lemire_classifier = {
     .count = ELEMENTS,
     .prepare = prepare,
     .run = run,
+    .reference = reference,
     .output_kind = BITMAPS,
     .output.bitmaps = {first, second},
 };

@@ -1,11 +1,6 @@
 #include "bitmap.h"
+#include "keys.h"
 #include "workloads.h"
-
-#if defined(__riscv_zvmatch) || defined(ZVMATCH_SVE2) ||                       \
-    (!defined(__riscv_vector) && !defined(ZVMATCH_NEON))
-static const uint8_t structural_keys[8] = {'{', '}', '[', ']',
-                                           ',', ':', '{', '{'};
-#endif
 
 #if (defined(__riscv_vector) && !defined(__riscv_zvmatch)) ||                  \
     defined(ZVMATCH_NEON)
@@ -22,10 +17,6 @@ static const uint8_t whitespace_table[16] = {
     ' ', ' ',  ' ',  ' ', ' ', ' ',  ' ', ' ',
     ' ', '\t', '\n', ' ', ' ', '\r', ' ', ' ',
 };
-#endif
-
-#if !defined(__riscv_vector) && !defined(ZVMATCH_SVE2) && !defined(ZVMATCH_NEON)
-static const uint8_t whitespace_keys[4] = {' ', '\t', '\r', '\n'};
 #endif
 
 #ifdef __riscv_vector

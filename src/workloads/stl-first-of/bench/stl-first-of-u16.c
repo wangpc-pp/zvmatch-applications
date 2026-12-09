@@ -14,8 +14,12 @@ static void prepare(void) {
   input[ELEMENTS / 2] = keys[KEY_COUNT - 1];
 }
 
-static uint64_t run(void) {
-  return stl_find_first_u16(input, ELEMENTS, keys, KEY_COUNT);
+static uint64_t run(size_t count) {
+  return stl_find_first_u16(input, count, keys, KEY_COUNT);
+}
+
+static uint64_t reference(size_t count) {
+  return ref_first_u16(input, count, keys, KEY_COUNT, true);
 }
 
 const struct benchmark benchmark_stl_first_of_u16 = {
@@ -23,4 +27,5 @@ const struct benchmark benchmark_stl_first_of_u16 = {
     .count = ELEMENTS,
     .prepare = prepare,
     .run = run,
+    .reference = reference,
 };

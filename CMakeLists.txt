@@ -92,7 +92,7 @@ add_custom_target(
   COMMAND
     "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run-qemu.sh"
     "${CMAKE_CURRENT_BINARY_DIR}"
-  DEPENDS ${run_targets}
+  DEPENDS ${bench_targets}
   USES_TERMINAL)
 
 add_custom_target(

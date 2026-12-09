@@ -8,8 +8,6 @@
 #include "arm_match.h"
 #endif
 
-#ifndef __riscv_vector
-
 static inline uint8_t contains_u8(uint8_t value, const uint8_t *keys,
                                   size_t key_count) {
   for (size_t key = 0; key != key_count; ++key)
@@ -25,6 +23,8 @@ static inline uint16_t contains_u16(uint16_t value, const uint16_t *keys,
       return UINT16_C(1);
   return UINT16_C(0);
 }
+
+#ifndef __riscv_vector
 
 #else
 

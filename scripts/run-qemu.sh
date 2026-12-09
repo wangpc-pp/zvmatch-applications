@@ -12,14 +12,12 @@ if [[ $# -gt 1 ]]; then
 fi
 
 BUILD_DIR=${1:-${BUILD_DIR:-build}}
-set_qemu_variants run 128
+set_qemu_variants bench 128
 
 run_variant() {
   local index=$1
-  local executable="${BUILD_DIR}/run-${names[index]}"
   echo "=== ${names[index]} ==="
-  "${qemu}" -cpu "${cpus[index]}" "${executable}"
-  "${qemu}" -cpu "${cpus[index]}" "${executable}" --short
+  "${qemu}" -cpu "${cpus[index]}" "${BUILD_DIR}/bench-${names[index]}" --check
 }
 
 run_variant 0
@@ -33,7 +31,7 @@ else
 fi
 
 for vlen in ${VLENS}; do
-  set_qemu_variants run "${vlen}"
+  set_qemu_variants bench "${vlen}"
   echo
   echo "=== VLEN=${vlen} ==="
   for ((index = first_vector; index < ${#names[@]}; ++index)); do
@@ -55,9 +53,9 @@ check_feature_gate() {
 }
 
 if [[ ${qemu_arch} == aarch64 ]]; then
-  check_feature_gate run-sve2 max,sve=off
+  check_feature_gate bench-sve2 max,sve=off
 else
-  for binary in run-zvmatch run-zvmatch-vx run-zvmatch-vs; do
+  for binary in bench-zvmatch bench-zvmatch-vx bench-zvmatch-vs; do
     check_feature_gate "${binary}" max,v=true,vlen=128,zvmatch=false
   done
 fi

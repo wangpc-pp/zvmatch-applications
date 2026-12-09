@@ -14,8 +14,15 @@ static void prepare(void) {
   tags[1] = tags[7] = tags[10] = 0x5d;
 }
 
-static uint64_t run(void) {
-  return hash_tag_candidate(tags, full_keys, ELEMENTS, 0x5d, 210);
+static uint64_t run(size_t count) {
+  return hash_tag_candidate(tags, full_keys, count, 0x5d, 210);
+}
+
+static uint64_t reference(size_t count) {
+  for (size_t i = 0; i < count; ++i)
+    if (tags[i] == 0x5d && full_keys[i] == 210)
+      return i;
+  return count;
 }
 
 const struct benchmark benchmark_folly_f14_candidate = {
@@ -23,4 +30,5 @@ const struct benchmark benchmark_folly_f14_candidate = {
     .count = ELEMENTS,
     .prepare = prepare,
     .run = run,
+    .reference = reference,
 };

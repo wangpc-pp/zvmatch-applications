@@ -1,11 +1,6 @@
 #include "bitmap.h"
+#include "keys.h"
 #include "workloads.h"
-
-#if defined(ZVMATCH_VS_ONLY) || defined(ZVMATCH_VX_ONLY) ||                    \
-    (!defined(__riscv_vector) && !defined(ZVMATCH_SVE2) &&                     \
-     !defined(ZVMATCH_NEON))
-static const uint8_t quote_escape_keys[2] = {'"', '\\'};
-#endif
 
 void kunpeng_string_masks(const uint8_t *input, size_t count, uint8_t *quotes,
                           uint8_t *backslashes) {

@@ -11,8 +11,12 @@ static void prepare(void) {
   fill_intersection(first, ELEMENTS, second, SECOND_ELEMENTS, HITS);
 }
 
-static uint64_t run(void) {
-  return intersect_u16(first, ELEMENTS, second, SECOND_ELEMENTS);
+static uint64_t run(size_t count) {
+  return intersect_u16(first, count, second, SECOND_ELEMENTS);
+}
+
+static uint64_t reference(size_t count) {
+  return ref_intersection(first, count, second, SECOND_ELEMENTS);
 }
 
 const struct benchmark benchmark_simsimd_128x128 = {
@@ -20,4 +24,5 @@ const struct benchmark benchmark_simsimd_128x128 = {
     .count = ELEMENTS,
     .prepare = prepare,
     .run = run,
+    .reference = reference,
 };
