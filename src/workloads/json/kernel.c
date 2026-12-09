@@ -4,18 +4,10 @@
 
 void json_classify(const uint8_t *input, uint8_t *output, size_t count) {
 #ifdef __riscv_zvmatch
-#ifdef ZVMATCH_VX_ONLY
-  uintptr_t structural_keys = pack_u8('{', '}', '[', ']', ',', ':', '{', '{');
-  uintptr_t whitespace_keys =
-      pack_u8(' ', '\t', '\r', '\n', ' ', ' ', ' ', ' ');
-  uintptr_t quote_escape_keys =
-      pack_u8('"', '\\', '"', '"', '"', '"', '"', '"');
-#else
   zvmatch_u8_keys_t structural_keys = prepare_u8_keys(json_structural_keys, 6);
   zvmatch_u8_keys_t whitespace_keys = prepare_u8_keys(json_whitespace_keys, 4);
   zvmatch_u8_keys_t quote_escape_keys =
       prepare_u8_keys(json_quote_escape_keys, 2);
-#endif
   size_t vlmax = __riscv_vsetvlmax_e8m4();
   vuint8m4_t zero = __riscv_vmv_v_x_u8m4(0, vlmax);
   while (count != 0) {

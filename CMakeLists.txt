@@ -67,26 +67,16 @@ else()
   add_variant(zvmatch-vs rv64gcv_zvmatch0p1 ZVMATCH_VS_ONLY)
 endif()
 
-add_custom_target(
-  check
-  COMMAND
-    "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run-qemu.sh"
-    "${CMAKE_CURRENT_BINARY_DIR}"
-  DEPENDS ${bench_targets}
-  USES_TERMINAL)
+function(add_qemu_target target script)
+  add_custom_target(
+    ${target}
+    COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/scripts/${script}"
+            "${CMAKE_CURRENT_BINARY_DIR}"
+    DEPENDS ${bench_targets}
+    USES_TERMINAL
+    VERBATIM)
+endfunction()
 
-add_custom_target(
-  instruction-count
-  COMMAND
-    "${CMAKE_CURRENT_SOURCE_DIR}/scripts/count-instructions.sh"
-    "${CMAKE_CURRENT_BINARY_DIR}"
-  DEPENDS ${bench_targets}
-  USES_TERMINAL)
-
-add_custom_target(
-  microbench
-  COMMAND
-    "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run-benchmarks.sh"
-    "${CMAKE_CURRENT_BINARY_DIR}"
-  DEPENDS ${bench_targets}
-  USES_TERMINAL)
+add_qemu_target(check run-qemu.sh)
+add_qemu_target(microbench run-benchmarks.sh)
+add_qemu_target(instruction-count count-instructions.sh)

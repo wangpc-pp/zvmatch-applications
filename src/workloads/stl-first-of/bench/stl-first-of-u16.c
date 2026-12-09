@@ -19,7 +19,10 @@ static uint64_t run(size_t count) {
 }
 
 static uint64_t reference(size_t count) {
-  return ref_first_u16(input, count, keys, KEY_COUNT, true);
+  for (size_t i = 0; i < count; ++i)
+    if (contains_u16(input[i], keys, KEY_COUNT))
+      return i;
+  return count;
 }
 
 const struct benchmark benchmark_stl_first_of_u16 = {

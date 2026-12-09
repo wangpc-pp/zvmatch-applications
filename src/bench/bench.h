@@ -48,13 +48,9 @@ void fill_halfwords(uint16_t *input, size_t count, const uint16_t *keys,
 // Plain C building blocks shared by the per-case reference functions.
 size_t ref_first_u8(const uint8_t *input, size_t count, const uint8_t *keys,
                     size_t key_count, bool match);
-size_t ref_first_u16(const uint16_t *input, size_t count, const uint16_t *keys,
-                     size_t key_count, bool match);
 void ref_bitmaps(const uint8_t *input, size_t count, uint8_t *first,
                  uint8_t *second, const uint8_t *first_keys,
                  size_t first_key_count, const uint8_t *second_keys,
                  size_t second_key_count);
-size_t ref_intersection(const uint16_t *a, size_t a_count, const uint16_t *b,
-                        size_t b_count);
 
 #endif

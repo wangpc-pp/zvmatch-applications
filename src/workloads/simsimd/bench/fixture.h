@@ -17,4 +17,18 @@ static inline void fill_intersection(uint16_t *a, size_t a_count, uint16_t *b,
   }
 }
 
+// Both inputs are sorted, unique sets.
+static inline size_t ref_intersection(const uint16_t *a, size_t a_count,
+                                      const uint16_t *b, size_t b_count) {
+  size_t common = 0;
+  for (size_t i = 0, j = 0; i < a_count && j < b_count;) {
+    uint16_t left = a[i];
+    uint16_t right = b[j];
+    common += left == right;
+    i += left <= right;
+    j += right <= left;
+  }
+  return common;
+}
+
 #endif

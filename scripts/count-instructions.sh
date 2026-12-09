@@ -16,11 +16,7 @@ BUILD_DIR=${1:-${BUILD_DIR:-build}}
 
 VLEN=${VLEN:-128}
 DEFAULT_MATCHES="vmmatch.vs vmmatch.vx vmseq vmsne vfirst.m vcpop.m vsm.v vrgather.vv"
-args=()
-if [[ $# -gt 1 ]]; then
-  args=("${@:2}")
-fi
-set_qemu_variants bench "${VLEN}"
+set_qemu_variants "${VLEN}"
 if [[ ${qemu_arch} == aarch64 ]]; then
   DEFAULT_MATCHES=""
 fi
@@ -42,10 +38,10 @@ for match in ${MATCHES}; do
 done
 printf "\n"
 
-for index in "${!names[@]}"; do
-  log_file=$(mktemp)
-  trap 'rm -f "${log_file}"' EXIT
+log_file=$(mktemp)
+trap 'rm -f "${log_file}"' EXIT
 
+for index in "${!names[@]}"; do
   plugin_arguments="inline=true"
   if [[ ${names[index]} != scalar ]]; then
     plugin_arguments+="${match_arguments}"
@@ -56,44 +52,33 @@ for index in "${!names[@]}"; do
     -cpu "${cpus[index]}" \
     -plugin "${QEMU_INSN_PLUGIN},${plugin_arguments}" \
     -d plugin \
-    "${BUILD_DIR}/bench-${names[index]}" "${args[@]}" \
+    "${BUILD_DIR}/bench-${names[index]}" "${@:2}" \
     >/dev/null 2>"${log_file}"; then
     echo "error: QEMU instruction profiling failed for ${names[index]}" >&2
     cat "${log_file}" >&2
     exit 1
   fi
 
-  total=$(awk '/^total insns:/ {print $3}' "${log_file}")
-  if [[ -z ${total} ]]; then
+  if ! awk -v variant="${names[index]}" -v matches="${MATCHES}" '
+    /^total insns:/ { total = $3 }
+    $1 == "Match:" {
+      name = $2
+      sub(/,$/, "", name)
+      if (!(name in hits))
+        hits[name] = $4
+    }
+    END {
+      if (total == "")
+        exit 1
+      printf "%-10s %15s", variant, total
+      count = split(matches, names)
+      for (i = 1; i <= count; ++i)
+        printf " %12s", variant != "scalar" && names[i] in hits ? hits[names[i]] : "0"
+      printf "\n"
+    }
+  ' "${log_file}"; then
     echo "error: QEMU instruction plugin did not report a total" >&2
     cat "${log_file}" >&2
     exit 1
   fi
-
-  printf "%-10s %15s" "${names[index]}" "${total}"
-  for match in ${MATCHES}; do
-    hits=0
-    if [[ ${names[index]} != scalar ]]; then
-      hits=$(awk -v needle="${match}" '
-        $1 == "Match:" {
-          name = $2
-          sub(/,$/, "", name)
-          if (name == needle) {
-            print $4
-            found = 1
-            exit
-          }
-        }
-        END {
-          if (!found)
-            print 0
-        }
-      ' "${log_file}")
-    fi
-    printf " %12s" "${hits}"
-  done
-  printf "\n"
-
-  rm -f "${log_file}"
-  trap - EXIT
 done

@@ -12,7 +12,7 @@ if [[ $# -gt 1 ]]; then
 fi
 
 BUILD_DIR=${1:-${BUILD_DIR:-build}}
-set_qemu_variants bench 128
+set_qemu_variants 128
 
 run_variant() {
   local index=$1
@@ -31,7 +31,7 @@ else
 fi
 
 for vlen in ${VLENS}; do
-  set_qemu_variants bench "${vlen}"
+  set_qemu_variants "${vlen}"
   echo
   echo "=== VLEN=${vlen} ==="
   for ((index = first_vector; index < ${#names[@]}; ++index)); do

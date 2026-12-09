@@ -15,7 +15,7 @@ enum { ELEMENTS_PER_BATCH = 1024 * 1024 };
 
 #define ARRAY_SIZE(array) (sizeof(array) / sizeof((array)[0]))
 
-// Counts around every vector, key-group, and bitmap byte boundary.
+// Boundary lengths for short-input checks.
 static const size_t short_counts[] = {
     0,  1,  3,  7,   8,   9,   15,  16,  17,  31,  32,  33,
     63, 64, 65, 127, 128, 129, 255, 256, 257, 511, 512, 513,
@@ -97,14 +97,6 @@ size_t ref_first_u8(const uint8_t *input, size_t count, const uint8_t *keys,
   return count;
 }
 
-size_t ref_first_u16(const uint16_t *input, size_t count, const uint16_t *keys,
-                     size_t key_count, bool match) {
-  for (size_t i = 0; i < count; ++i)
-    if ((contains_u16(input[i], keys, key_count) != 0) == match)
-      return i;
-  return count;
-}
-
 void ref_bitmaps(const uint8_t *input, size_t count, uint8_t *first,
                  uint8_t *second, const uint8_t *first_keys,
                  size_t first_key_count, const uint8_t *second_keys,
@@ -119,26 +111,6 @@ void ref_bitmaps(const uint8_t *input, size_t count, uint8_t *first,
         (unsigned)contains_u8(input[i], second_keys, second_key_count)
         << (i % 8);
   }
-}
-
-// Both inputs are sorted, unique sets.
-size_t ref_intersection(const uint16_t *a, size_t a_count, const uint16_t *b,
-                        size_t b_count) {
-  size_t common = 0;
-  size_t i = 0;
-  size_t j = 0;
-  while (i < a_count && j < b_count) {
-    if (a[i] < b[j]) {
-      ++i;
-    } else if (b[j] < a[i]) {
-      ++j;
-    } else {
-      ++common;
-      ++i;
-      ++j;
-    }
-  }
-  return common;
 }
 
 static uint64_t hash_element(uint64_t hash, uint64_t value) {
@@ -179,7 +151,9 @@ static uint64_t result_digest(const struct benchmark *b, uint64_t result) {
 static void mark_output(const struct benchmark *b) {
   switch (b->output_kind) {
   case VALUE:
+    break;
   case DECIMAL:
+    *b->output.digits_consumed = SIZE_MAX;
     break;
   case BYTES:
     memset(b->output.bytes, 0xa5, b->count);
@@ -213,19 +187,14 @@ static int check_length(const struct benchmark *b, size_t count) {
 
 static int check(const struct benchmark *b) {
   size_t lengths = 0;
-  size_t previous = SIZE_MAX;
-  for (size_t i = 0; i <= ARRAY_SIZE(short_counts); ++i) {
-    size_t count = i < ARRAY_SIZE(short_counts) ? short_counts[i] : b->count;
-    if (count > b->count)
-      count = b->count;
-    if (count == previous)
-      continue;
-    previous = count;
-    if (check_length(b, count) != 0)
+  for (; lengths < ARRAY_SIZE(short_counts) && short_counts[lengths] < b->count;
+       ++lengths) {
+    if (check_length(b, short_counts[lengths]) != 0)
       return 1;
-    ++lengths;
   }
-  printf("%-29s PASS, %zu input lengths\n", b->name, lengths);
+  if (check_length(b, b->count) != 0)
+    return 1;
+  printf("%-29s PASS, %zu input lengths\n", b->name, lengths + 1);
   return 0;
 }
 
@@ -235,7 +204,6 @@ static int measure(const struct benchmark *b, size_t iterations) {
     if (iterations < 4)
       iterations = 4;
   }
-  b->prepare();
   b->run(b->count);
   struct timespec start, end;
   if (clock_gettime(CLOCK_MONOTONIC, &start) != 0) {
@@ -262,16 +230,6 @@ int main(int argc, char **argv) {
       puts(benchmarks[i]->name);
     return 0;
   }
-  if (argc == 2 && strcmp(argv[1], "--check") == 0) {
-    printf("Running %s checks\n", implementation_name());
-    for (size_t i = 0; i < count; ++i) {
-      benchmarks[i]->prepare();
-      if (check(benchmarks[i]) != 0)
-        return 1;
-    }
-    puts("All checks passed");
-    return 0;
-  }
   if (argc > 3) {
     fprintf(stderr, "usage: %s [--list | --check | WORKLOAD [ITERATIONS]]\n",
             argv[0]);
@@ -291,24 +249,32 @@ int main(int argc, char **argv) {
     iterations = (size_t)value;
   }
 
-  bool all = strcmp(name, "all") == 0;
+  bool checking = argc == 2 && strcmp(name, "--check") == 0;
+  bool all = checking || strcmp(name, "all") == 0;
   bool found = false;
   for (size_t i = 0; i < count; ++i) {
     const struct benchmark *b = benchmarks[i];
     if (!all && strcmp(name, b->name) != 0)
       continue;
     if (!found) {
-      printf("%s\n", implementation_name());
-      printf("%-29s %8s %10s %14s %16s\n", "workload", "elements", "iterations",
-             "ns/call", "result");
+      if (checking) {
+        printf("Running %s checks\n", implementation_name());
+      } else {
+        printf("%s\n", implementation_name());
+        printf("%-29s %8s %10s %14s %16s\n", "workload", "elements",
+               "iterations", "ns/call", "result");
+      }
       found = true;
     }
-    if (measure(b, iterations) != 0)
+    b->prepare();
+    if ((checking ? check(b) : measure(b, iterations)) != 0)
       return 1;
   }
   if (!found) {
     fprintf(stderr, "unknown workload: %s (use --list)\n", name);
     return 2;
   }
+  if (checking)
+    puts("All checks passed");
   return 0;
 }

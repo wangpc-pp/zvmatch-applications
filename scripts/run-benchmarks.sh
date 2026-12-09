@@ -15,7 +15,7 @@ if [[ $# -gt 0 ]]; then
   shift
 fi
 VLEN=${VLEN:-128}
-set_qemu_variants bench "${VLEN}"
+set_qemu_variants "${VLEN}"
 
 if [[ $# -eq 1 && $1 == --list ]]; then
   exec "${qemu}" -cpu "${cpus[0]}" "${BUILD_DIR}/bench-scalar" --list

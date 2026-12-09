@@ -2,9 +2,8 @@
 
 # Select the QEMU executable and CPU for each binary in the build directory.
 set_qemu_variants() {
-  local prefix=$1
-  local vlen=$2
-  if [[ -x ${BUILD_DIR}/${prefix}-neon || -x ${BUILD_DIR}/${prefix}-sve2 ]]; then
+  local vlen=$1
+  if [[ -x ${BUILD_DIR}/bench-neon || -x ${BUILD_DIR}/bench-sve2 ]]; then
     : "${QEMU_AARCH64:?Set QEMU_AARCH64 to the qemu-aarch64 executable}"
     if [[ ! ${vlen} =~ ^[1-9][0-9]{2,3}$ ]] ||
        ((vlen < 128 || vlen > 2048 || vlen % 128 != 0)); then
