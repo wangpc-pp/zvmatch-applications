@@ -18,13 +18,35 @@ pattern equals any packed key. [Zvmatch 0.1 draft](https://github.com/wangpc-pp/
   register: 16 byte keys or eight halfword keys, independent of query LMUL
   and VL.
 
-Unused key slots repeat a valid key. For larger sets, kernels combine the
-result masks with `vmor.mm`. The membership classifiers use LMUL=4 for
-queries and LMUL=1 for `.vs` key blocks.
+Unused key slots repeat a valid key. Key arrays are padded to complete blocks
+and stay invariant across query loops. On RV64, `.vx` blocks use one
+potentially unaligned `ld`; `.vs` blocks use fixed-VL loads before the query
+loop. Larger sets combine result masks with `vmor.mm`. Mixed builds use
+`.vx` for static sets that fit in an integer register and `.vs` for larger
+or runtime key sets.
+
+| Binary | Base ISA | Membership implementation |
+|---|---|---|
+| `bench-scalar` | RVA23U64 | Plain C reference; RVV lowering and automatic vectorization disabled |
+| `bench-rvv-lmulN` | RVA23U64 | RVV compares, ranges, and table lookups without Zvmatch |
+| `bench-zvmatch-lmulN` | RVA23U64 + Zvmatch | Mixed per key block: `.vx` for a static XLEN block, `.vs` for a 128-bit or runtime block; a tail may use `.vx` after full `.vs` blocks |
+| `bench-zvmatch-vx-lmulN` | RVA23U64 + Zvmatch | Every set split into XLEN-sized `.vx` blocks |
+| `bench-zvmatch-vs-lmulN` | RVA23U64 + Zvmatch | Every set split into 128-bit `.vs` blocks |
+| `bench-neon` | Armv8-A | NEON compares and table lookups |
+| `bench-sve2` | Armv8.5-A + SVE2 | SVE2 `MATCH`/`NMATCH` and predicated bitmap stores |
+
+The RISC-V build uses `-mno-strict-align`. A `.vx` block is loaded with
+`__builtin_memcpy`, which Clang lowers to one potentially unaligned `ld`.
+Callers therefore provide at least eight readable bytes per `.vx` block.
+Unused bytes and halfwords repeat a valid key so they cannot introduce a new
+match. This project targets implementations that support scalar misaligned
+loads, as required by the RVA23U64 base profile.
 
 ## Build and Run
 
-RISC-V uses Clang with Zvmatch intrinsics and QEMU with Zvmatch support.
+RISC-V uses the RVA23U64 application profile, Clang with Zvmatch intrinsics,
+and QEMU with Zvmatch support. The scalar binary disables RVV lowering and
+automatic vectorization but retains the same RVA23U64 base ISA.
 [LLVM branch](https://github.com/wangpc-pp/llvm-project/tree/main-riscv-zvmatch) · [QEMU branch](https://github.com/wangpc-pp/qemu/tree/master-zvmatch)
 
 ```sh
@@ -51,13 +73,15 @@ Static linking is the default. Set `-DZVMATCH_APPLICATIONS_STATIC_LINK=OFF`
 at configure time to use shared libraries. The GCC toolchain variables
 supply the linker and runtime when needed.
 
-`bench-*` accepts `--list`, `--check`, or `[WORKLOAD [ITERATIONS]]`. Use
-`all` for the full suite. `VLEN` selects the benchmark and profiling width
-in bits and defaults to 128. Use the build directory for your architecture.
+RISC-V builds `N=1,2,4,8` variants for every RVV/Zvmatch mode. `LMUL`
+selects one variant for timing and profiling and defaults to 8; `LMULS`
+selects the variants used by `check` and defaults to all four. `bench-*`
+accepts `--list`, `--check`, or `[WORKLOAD [ITERATIONS]]`. Use `all` for
+the full suite. `VLEN` selects the vector width in bits and defaults to 128.
 
 ```sh
 scripts/run-benchmarks.sh build --list
-VLEN=256 scripts/run-benchmarks.sh build simdjson-stage1 1000
+LMUL=4 VLEN=256 scripts/run-benchmarks.sh build simdjson-stage1 1000
 export QEMU_INSN_PLUGIN=/path/to/libinsn.so
 scripts/count-instructions.sh build simdjson-stage1 1000
 ```
@@ -67,7 +91,8 @@ Use the `libinsn.so` built for the selected QEMU. In the RISC-V QEMU build,
 
 ## Workloads and Instruction Counts
 
-The table reports average guest instructions per timed iteration at VLEN=128.
+The table reports LMUL=8 average guest instructions per timed iteration at
+VLEN=128.
 One iteration calls the kernel on the full fixture. Subtract the instruction
 count for one iteration from the count for `1+K` iterations, divide by `K`,
 and round to the nearest integer. This estimates the loop cost including
@@ -75,45 +100,48 @@ dispatch and amortizes startup, fixture setup, and reporting. The mixed
 Zvmatch build chooses the instruction form per workload. The `.vx` and
 `.vs` columns force the corresponding form.
 
-| Case | Elements | RV scalar | RVV | Zvmatch | `.vx` | `.vs` | Arm scalar | NEON | SVE2 | Operation |
+| Case | Elements | RV scalar | RVV | Zvmatch | `.vx` | `.vs` | Arm scalar | NEON | SVE2 | Operation / mixed form |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| `tokenizer-ascii` | 4099 | 635920 | 12764 | 880 | 1138 | 879 | 747684 | 68954 | 3124 | 38 punctuation/whitespace bytes |
-| `tokenizer-unicode` | 4099 | 48264 | 7673 | 2095 | 2874 | 2095 | 56826 | 14988 | 7212 | 25 BMP whitespace code points |
-| `tokenizer-split-ascii` | 4099 | 41316 | 1584 | 608 | 608 | 613 | 43301 | 5232 | 2089 | 8 split delimiters on ASCII text |
-| `tokenizer-split-chinese` | 4099 | 41015 | 1584 | 608 | 608 | 613 | 45015 | 5232 | 2089 | 8 split delimiters on Chinese text |
-| `tokenizer-split-mixed` | 4099 | 41237 | 1584 | 608 | 608 | 613 | 43919 | 5232 | 2089 | 8 split delimiters on mixed UTF-8 |
-| `csv` | 4099 | 41013 | 1061 | 608 | 608 | 613 | 41011 | 3425 | 2086 | comma, CR, LF, quote |
-| `json` | 4099 | 67518 | 2238 | 1002 | 1002 | 1016 | 60176 | 11888 | 3647 | structural, whitespace, quote/escape classes |
-| `http` | 4099 | 41013 | 1584 | 608 | 608 | 613 | 41011 | 4975 | 2089 | 8 header separators |
-| `database-in` | 4099 | 52613 | 4289 | 1578 | 1833 | 1578 | 68738 | 14464 | 5159 | 12-value `IN` list |
-| `image-palette` | 4099 | 55352 | 2641 | 610 | 740 | 610 | 41011 | 9621 | 2079 | 16 palette bytes |
-| `network-ports` | 4099 | 45003 | 2216 | 1313 | 1313 | 1318 | 48730 | 6754 | 4130 | 4 ports |
-| `sonic-whitespace` | 257 | 1044 | 131 | 114 | 114 | 119 | 1042 | 282 | 87 | first non-whitespace byte |
-| `sonic-decimal` | 21 | 270 | 186 | 192 | 191 | 192 | 249 | 194 | 140 | leading digit run, up to 19 digits |
-| `simdjson-stage1` | 4099 | 70688 | 5439 | 4667 | 4667 | 4672 | 55146 | 10857 | 4979 | operator and whitespace bitmaps |
-| `simdjson-kunpeng-classifier` | 4099 | 70688 | 5439 | 4151 | 4151 | 4160 | 55146 | 10857 | 4470 | same bitmaps with two exact lookups |
-| `simdjson-kunpeng-strings` | 4099 | 59987 | 4149 | 4149 | 4155 | 4152 | 38976 | 9565 | 4192 | quote and backslash bitmaps |
-| `lemire-classifier` | 1048576 | 17893833 | 1441827 | 1048607 | 1048608 | 1048617 | 14592785 | 2818103 | 1114182 | nibble-table classifier over 1 MiB |
-| `stl-first-of-4x14` | 14 | 220 | 51 | 82 | 80 | 35 | 220 | 99 | 75 | first of 4 byte keys |
-| `stl-first-of-4x204` | 204 | 2690 | 237 | 148 | 146 | 95 | 2690 | 337 | 117 | first of 4 byte keys, 204-byte buffer |
-| `stl-first-of-7x6112` | 6112 | 125350 | 8853 | 2184 | 2182 | 1946 | 125349 | 10988 | 1413 | first of 7 byte keys |
-| `stl-first-of-11x2022` | 2022 | 61744 | 4244 | 796 | 1015 | 665 | 61744 | 4971 | 516 | first of 11 byte keys |
-| `stl-first-of-u16` | 255 | 4748 | 693 | 236 | 305 | 201 | 4620 | 923 | 170 | first of 6 halfword keys |
-| `folly-first-of` | 129 | 403 | 75 | 65 | 65 | 70 | 530 | 152 | 60 | first quote or backslash |
-| `folly-first-not-of` | 129 | 532 | 79 | 70 | 70 | 75 | 530 | 174 | 59 | first non-whitespace byte |
-| `folly-chm-tag-miss` | 16 | 95 | 17 | 17 | 22 | 19 | 112 | 43 | 17 | CHM tag miss |
-| `folly-f14-tag-miss` | 14 | 85 | 17 | 17 | 22 | 19 | 100 | 78 | 17 | F14 tag miss |
-| `folly-f14-candidate` | 12 | 86 | 38 | 38 | 43 | 40 | 92 | 109 | 48 | F14 collision then full-key check |
-| `simsimd-128x128` | 128 | 4344 | 1619 | 1029 | 1735 | 1029 | 4099 | 1363 | 904 | sorted u16 intersection |
-| `simsimd-128x1024` | 128 | 19373 | 9937 | 5315 | 10837 | 5315 | 18243 | 8352 | 4757 | sorted u16 intersection |
-| `simsimd-1024x1024` | 1024 | 26122 | 9615 | 5008 | 10515 | 5008 | 24595 | 7977 | 4382 | sorted u16 intersection |
-| `simsimd-1024x8192` | 1024 | 140040 | 79601 | 42611 | 86773 | 42611 | 131812 | 66704 | 38021 | sorted u16 intersection |
-| `simsimd-partial-block` | 129 | 19220 | 9819 | 5268 | 10705 | 5268 | 18099 | 8279 | 4714 | intersection with a partial block |
-| `arm-any-miss` | 65536 | 1245208 | 102423 | 41005 | 41005 | 40988 | 1703958 | 127043 | 28703 | 8-key any-of, no hit |
-| `arm-any-1pct` | 65536 | 1910 | 194 | 111 | 111 | 94 | 2606 | 279 | 76 | 8-key any-of, about 1% hits |
+| `tokenizer-ascii` | 65539 | 10165057 | 100577 | 6704 | 8761 | 6708 | 11951640 | 1098080 | 49214 | Classify 38 u8 keys (`2×.vs + .vx`) |
+| `tokenizer-unicode` | 65539 | 777155 | 82067 | 15409 | 21564 | 15408 | 908209 | 237705 | 114728 | Classify 25 u16 keys (`3×.vs + .vx`) |
+| `tokenizer-split-ascii` | 65539 | 642308 | 12338 | 4641 | 4642 | 4643 | 691975 | 82034 | 32810 | Classify 8 u8 delimiters (`.vx`), ASCII fixture |
+| `tokenizer-split-chinese` | 65539 | 654641 | 12338 | 4641 | 4643 | 4644 | 719406 | 82038 | 32814 | Classify 8 u8 delimiters (`.vx`), Chinese fixture |
+| `tokenizer-split-mixed` | 65539 | 647076 | 12337 | 4642 | 4642 | 4643 | 701885 | 82033 | 32810 | Classify 8 u8 delimiters (`.vx`), mixed UTF-8 fixture |
+| `csv` | 65539 | 655415 | 8231 | 4641 | 4642 | 4643 | 655412 | 53347 | 32808 | Classify comma, CR, LF, and quote (`.vx`) |
+| `json` | 65539 | 983108 | 17472 | 12864 | 12864 | 12868 | 961773 | 188531 | 57409 | Emit 6/4/2-key byte classes (`3×.vx`) |
+| `http` | 65539 | 655414 | 12338 | 4641 | 4642 | 4643 | 655412 | 77936 | 32810 | Classify 8 u8 header separators (`.vx`) |
+| `database-in` | 65539 | 840460 | 32834 | 11305 | 13355 | 11305 | 1098724 | 229506 | 81961 | Classify 12 u16 keys (`.vs + .vx`) |
+| `image-palette` | 65539 | 917577 | 20563 | 4645 | 5670 | 4644 | 655420 | 151703 | 32801 | Classify 16 u8 palette keys (`.vs`) |
+| `network-ports` | 65539 | 716320 | 16425 | 9251 | 9250 | 9251 | 778899 | 106596 | 65570 | Classify 4 u16 ports (`.vx`) |
+| `sonic-whitespace` | 65539 | 229403 | 4126 | 2842 | 2842 | 2844 | 262170 | 55362 | 14367 | Find first byte outside 4-key whitespace set (`.vx`) |
+| `sonic-decimal` | 21 | 233 | 134 | 137 | 138 | 137 | 249 | 194 | 140 | Find first non-digit in 10-key set (`.vs`), then parse |
+| `simdjson-stage1` | 65539 | 1002578 | 18015 | 8253 | 8250 | 9288 | 881187 | 172142 | 77944 | 6-key structural `.vx` plus RVV whitespace lookup |
+| `simdjson-kunpeng-classifier` | 65539 | 1002583 | 18016 | 7225 | 7224 | 7227 | 881193 | 172138 | 69750 | Emit structural/whitespace bitmaps (`2×.vx`) |
+| `simdjson-kunpeng-strings` | 65539 | 933978 | 7223 | 7229 | 7228 | 7227 | 622657 | 151647 | 65635 | Emit quote/backslash bitmaps (`2×.vx`) |
+| `lemire-classifier` | 1048576 | 16237674 | 213046 | 114725 | 114724 | 114728 | 14592784 | 2818083 | 1114166 | Replace two nibble classes with `2×.vx` |
+| `stl-first-of-4x14` | 14 | 220 | 54 | 28 | 32 | 28 | 220 | 99 | 75 | Find first of 4 runtime u8 keys (`.vs`) |
+| `stl-first-of-4x204` | 204 | 2690 | 54 | 28 | 32 | 28 | 2690 | 337 | 117 | Find first of 4 runtime u8 keys (`.vs`) |
+| `stl-first-of-7x6112` | 6112 | 125350 | 1269 | 259 | 286 | 259 | 125349 | 10987 | 1412 | Find first of 7 runtime u8 keys (`.vs`) |
+| `stl-first-of-11x2022` | 2022 | 61744 | 628 | 98 | 134 | 98 | 61744 | 4971 | 516 | Find first of 11 runtime u8 keys (`.vs`) |
+| `stl-first-of-u16` | 255 | 4620 | 112 | 38 | 50 | 38 | 4620 | 923 | 170 | Find first of 6 runtime u16 keys (`.vs`) |
+| `folly-first-of` | 65539 | 196633 | 3099 | 2585 | 2585 | 2587 | 262170 | 47164 | 14368 | Find first quote or backslash (`.vx`) |
+| `folly-first-not-of` | 65539 | 229403 | 4126 | 2842 | 2842 | 2844 | 262170 | 55362 | 14367 | Find first byte outside 4-key whitespace set (`.vx`) |
+| `folly-chm-tag-miss` | 16 | 95 | 19 | 21 | 24 | 21 | 112 | 43 | 17 | Search runtime singleton tag (`.vs`), miss |
+| `folly-f14-tag-miss` | 14 | 85 | 19 | 21 | 24 | 21 | 100 | 78 | 17 | Search runtime singleton tag (`.vs`), miss |
+| `folly-f14-candidate` | 12 | 86 | 35 | 38 | 40 | 38 | 92 | 109 | 48 | Search runtime tag (`.vs`), then verify full key |
+| `simsimd-128x128` | 128 | 3836 | 1540 | 868 | 941 | 868 | 4099 | 1363 | 904 | Sorted u16 intersection using runtime 8-key `.vs` blocks |
+| `simsimd-128x1024` | 128 | 17097 | 9971 | 4595 | 5116 | 4595 | 18243 | 8352 | 4757 | Sorted u16 intersection using runtime 8-key `.vs` blocks |
+| `simsimd-1024x1024` | 1024 | 23052 | 9611 | 4235 | 4756 | 4235 | 24595 | 7977 | 4382 | Sorted u16 intersection using runtime 8-key `.vs` blocks |
+| `simsimd-1024x8192` | 1024 | 123567 | 79859 | 36851 | 40956 | 36851 | 131811 | 66704 | 38021 | Sorted u16 intersection using runtime 8-key `.vs` blocks |
+| `simsimd-partial-block` | 129 | 16962 | 9845 | 4553 | 5066 | 4553 | 18099 | 8279 | 4714 | Sorted u16 intersection with partial `.vs` block |
+| `arm-any-miss` | 65536 | 1245211 | 16409 | 5146 | 5144 | 5144 | 1703958 | 127044 | 28704 | Any of 8 u8 keys (`.vx`), no hit |
+| `arm-any-1pct` | 65536 | 1910 | 51 | 30 | 30 | 31 | 2606 | 279 | 76 | Any of 8 u8 keys (`.vx`), about 1% hits |
 
 See [TOKENIZERS.md](TOKENIZERS.md) for the tokenizer analysis.
-Each case keeps its fixture and plain C reference under
+General text and bitmap fixtures use 65539 elements, preserving long loops
+and an odd tail at VLEN=1024 and LMUL=8. Lemire remains 1 MiB; cases whose
+names or algorithms define a fixed shape retain that shape. Each case keeps
+its fixture and plain C reference under
 `src/workloads/*/bench/` alongside the workload's kernel and keys.
 `src/bench/` hosts the runner, and `src/common/` holds shared kernel helpers.
 
@@ -124,8 +152,7 @@ lengths and at full size. For output buffers it compares digests over the
 whole allocation, including the bytes after the active output. The
 `microbench` target times each case and checks result digests against scalar.
 
-All 34 cases passed at RISC-V VLEN 128, 256, 512, and 1024 and at all 16 SVE
-widths from 128 to 2048 bits. The `check` target uses `VLENS` to select the
-widths. It defaults to the four RISC-V widths above or 128, 256, 512, 1024,
-and 2048 on AArch64. It also checks that disabling Zvmatch or SVE raises
+All 34 cases passed for LMUL 1, 2, 4, and 8 at RISC-V VLEN 128, 256, 512,
+and 1024, and at all 16 SVE widths from 128 to 2048 bits. The `check` target
+uses `LMULS` and `VLENS` to select the RISC-V matrix. AArch64 uses `VLENS`. It also checks that disabling Zvmatch or SVE raises
 SIGILL in binaries that require the feature.
