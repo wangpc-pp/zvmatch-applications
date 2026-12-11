@@ -5,23 +5,23 @@
 void kunpeng_string_masks(const uint8_t *input, size_t count, uint8_t *quotes,
                           uint8_t *backslashes) {
 #ifdef __riscv_vector
-#if defined(ZVMATCH_VS_ONLY) || defined(ZVMATCH_VX_ONLY)
-  zvmatch_u8_keys_t quote_keys = prepare_u8_keys(quote_escape_keys, 1);
-  zvmatch_u8_keys_t backslash_keys = prepare_u8_keys(quote_escape_keys + 1, 1);
+#ifdef __riscv_zvmatch
+  zvmatch_u8_keys_t quote_key = prepare_u8_keys(quote_keys, 1);
+  zvmatch_u8_keys_t backslash_key = prepare_u8_keys(backslash_keys, 1);
 #endif
-  size_t vlmax = __riscv_vsetvlmax_e8m1();
+  size_t vlmax = rvv_setvlmax_e8();
   for (size_t i = 0; i < count;) {
     size_t vl = bitmap_vl(count - i, vlmax);
-    vuint8m1_t values = __riscv_vle8_v_u8m1(input + i, vl);
-#if defined(ZVMATCH_VS_ONLY) || defined(ZVMATCH_VX_ONLY)
-    vbool8_t quote = match_u8m1(values, quote_keys, vl);
-    vbool8_t backslash = match_u8m1(values, backslash_keys, vl);
+    rvv_u8_t values = rvv_load_u8(input + i, vl);
+#ifdef __riscv_zvmatch
+    rvv_mask8_t quote = match_u8query(values, quote_key, vl);
+    rvv_mask8_t backslash = match_u8query(values, backslash_key, vl);
 #else
-    vbool8_t quote = __riscv_vmseq_vx_u8m1_b8(values, '"', vl);
-    vbool8_t backslash = __riscv_vmseq_vx_u8m1_b8(values, '\\', vl);
+    rvv_mask8_t quote = rvv_cmpeq_vx_u8(values, '"', vl);
+    rvv_mask8_t backslash = rvv_cmpeq_vx_u8(values, '\\', vl);
 #endif
-    __riscv_vsm_v_b8(quotes + i / 8, quote, vl);
-    __riscv_vsm_v_b8(backslashes + i / 8, backslash, vl);
+    rvv_mask_store8(quotes + i / 8, quote, vl);
+    rvv_mask_store8(backslashes + i / 8, backslash, vl);
     i += vl;
   }
   clear_bitmap_tail(count, quotes, backslashes);
@@ -46,7 +46,7 @@ void kunpeng_string_masks(const uint8_t *input, size_t count, uint8_t *quotes,
                        lanes);
   }
 #else
-  scalar_bitmaps(input, count, quotes, backslashes, quote_escape_keys, 1,
-                 quote_escape_keys + 1, 1);
+  scalar_bitmaps(input, count, quotes, backslashes, quote_keys, 1,
+                 backslash_keys, 1);
 #endif
 }

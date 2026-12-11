@@ -16,8 +16,7 @@ static uint64_t run(size_t count) {
 }
 
 static uint64_t reference(size_t count) {
-  ref_bitmaps(input, count, first, second, quote_escape_keys, 1,
-              quote_escape_keys + 1, 1);
+  ref_bitmaps(input, count, first, second, quote_keys, 1, backslash_keys, 1);
   return 0;
 }
 

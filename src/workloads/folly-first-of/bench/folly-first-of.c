@@ -2,7 +2,7 @@
 #include "bench.h"
 #include "workloads.h"
 
-enum { ELEMENTS = 129 };
+enum { ELEMENTS = STANDARD_COUNT };
 
 static uint8_t input[ELEMENTS];
 

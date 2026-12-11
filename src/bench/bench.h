@@ -7,7 +7,7 @@
 
 #include "classification.h"
 
-enum { STANDARD_COUNT = 4099 };
+enum { STANDARD_COUNT = 65539 };
 
 enum output_kind { VALUE, DECIMAL, BYTES, HALFWORDS, BITMAPS };
 

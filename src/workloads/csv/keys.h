@@ -3,6 +3,9 @@
 
 #include <stdint.h>
 
-static const uint8_t csv_keys[8] = {',', '\r', '\n', '"', ',', ',', ',', ','};
+static const uint8_t csv_keys[16] = {
+    ',', '\r', '\n', '"', ',', ',', ',', ',',
+    ',', ',',  ',',  ',', ',', ',', ',', ',',
+};
 
 #endif

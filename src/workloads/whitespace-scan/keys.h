@@ -3,6 +3,9 @@
 
 #include <stdint.h>
 
-static const uint8_t whitespace_scan_keys[4] = {' ', '\t', '\r', '\n'};
+static const uint8_t whitespace_scan_keys[16] = {
+    ' ', '\t', '\r', '\n', ' ', ' ', ' ', ' ',
+    ' ', ' ',  ' ',  ' ',  ' ', ' ', ' ', ' ',
+};
 
 #endif

@@ -23,21 +23,28 @@ run_variant() {
 run_variant 0
 if [[ ${qemu_arch} == aarch64 ]]; then
   run_variant 1
-  first_vector=2
   VLENS=${VLENS:-"128 256 512 1024 2048"}
-else
-  first_vector=1
-  VLENS=${VLENS:-"128 256 512 1024"}
-fi
-
-for vlen in ${VLENS}; do
-  set_qemu_variants "${vlen}"
-  echo
-  echo "=== VLEN=${vlen} ==="
-  for ((index = first_vector; index < ${#names[@]}; ++index)); do
-    run_variant "${index}"
+  for vlen in ${VLENS}; do
+    set_qemu_variants "${vlen}"
+    echo
+    echo "=== VLEN=${vlen} ==="
+    run_variant 2
   done
-done
+else
+  VLENS=${VLENS:-"128 256 512 1024"}
+  LMULS=${LMULS:-"1 2 4 8"}
+  for lmul in ${LMULS}; do
+    LMUL=${lmul}
+    for vlen in ${VLENS}; do
+      set_qemu_variants "${vlen}"
+      echo
+      echo "=== LMUL=${lmul} VLEN=${vlen} ==="
+      for ((index = 1; index < ${#names[@]}; ++index)); do
+        run_variant "${index}"
+      done
+    done
+  done
+fi
 
 check_feature_gate() {
   local binary=$1
@@ -55,8 +62,11 @@ check_feature_gate() {
 if [[ ${qemu_arch} == aarch64 ]]; then
   check_feature_gate bench-sve2 max,sve=off
 else
-  for binary in bench-zvmatch bench-zvmatch-vx bench-zvmatch-vs; do
-    check_feature_gate "${binary}" max,v=true,vlen=128,zvmatch=false
+  for lmul in ${LMULS}; do
+    for binary in zvmatch zvmatch-vx zvmatch-vs; do
+      check_feature_gate "bench-${binary}-lmul${lmul}" \
+        max,v=true,vlen=128,zvmatch=false
+    done
   done
 fi
 echo "Negative feature-gate check passed (status=132)"

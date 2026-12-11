@@ -4,44 +4,45 @@
 
 void json_classify(const uint8_t *input, uint8_t *output, size_t count) {
 #ifdef __riscv_zvmatch
-  zvmatch_u8_keys_t structural_keys = prepare_u8_keys(json_structural_keys, 6);
-  zvmatch_u8_keys_t whitespace_keys = prepare_u8_keys(json_whitespace_keys, 4);
-  zvmatch_u8_keys_t quote_escape_keys =
+  zvmatch_u8_keys_t structural_keyset =
+      prepare_u8_keys(json_structural_keys, 6);
+  zvmatch_u8_keys_t whitespace_keyset =
+      prepare_u8_keys(json_whitespace_keys, 4);
+  zvmatch_u8_keys_t quote_escape_keyset =
       prepare_u8_keys(json_quote_escape_keys, 2);
-  size_t vlmax = __riscv_vsetvlmax_e8m4();
-  vuint8m4_t zero = __riscv_vmv_v_x_u8m4(0, vlmax);
+  size_t vlmax = rvv_setvlmax_e8();
+  rvv_u8_t zero = rvv_move_u8(0, vlmax);
   while (count != 0) {
-    size_t vl = __riscv_vsetvl_e8m4(count);
-    vuint8m4_t values = __riscv_vle8_v_u8m4(input, vl);
-    vbool2_t structural = match_u8m4(values, structural_keys, vl);
-    vbool2_t whitespace = match_u8m4(values, whitespace_keys, vl);
-    vbool2_t quote_escape = match_u8m4(values, quote_escape_keys, vl);
-    vuint8m4_t result =
+    size_t vl = rvv_setvl_e8(count);
+    rvv_u8_t values = rvv_load_u8(input, vl);
+    rvv_mask8_t structural = match_u8query(values, structural_keyset, vl);
+    rvv_mask8_t whitespace = match_u8query(values, whitespace_keyset, vl);
+    rvv_mask8_t quote_escape = match_u8query(values, quote_escape_keyset, vl);
+    rvv_u8_t result =
         materialize_u8(structural, JSON_CLASS_STRUCTURAL, vl, zero);
-    vuint8m4_t next =
-        materialize_u8(whitespace, JSON_CLASS_WHITESPACE, vl, zero);
-    result = __riscv_vor_vv_u8m4(result, next, vl);
+    rvv_u8_t next = materialize_u8(whitespace, JSON_CLASS_WHITESPACE, vl, zero);
+    result = rvv_or_vv_u8(result, next, vl);
     next = materialize_u8(quote_escape, JSON_CLASS_QUOTE_OR_ESCAPE, vl, zero);
-    result = __riscv_vor_vv_u8m4(result, next, vl);
-    __riscv_vse8_v_u8m4(output, result, vl);
+    result = rvv_or_vv_u8(result, next, vl);
+    rvv_store_u8(output, result, vl);
     input += vl;
     output += vl;
     count -= vl;
   }
 #elif defined(__riscv_vector)
   while (count != 0) {
-    size_t vl = __riscv_vsetvl_e8m4(count);
-    vuint8m4_t values = __riscv_vle8_v_u8m4(input, vl);
-    vbool2_t structural = match_u8_keys(values, json_structural_keys, 6, vl);
-    vbool2_t whitespace = match_u8_keys(values, json_whitespace_keys, 4, vl);
-    vbool2_t quote_escape =
+    size_t vl = rvv_setvl_e8(count);
+    rvv_u8_t values = rvv_load_u8(input, vl);
+    rvv_mask8_t structural = match_u8_keys(values, json_structural_keys, 6, vl);
+    rvv_mask8_t whitespace = match_u8_keys(values, json_whitespace_keys, 4, vl);
+    rvv_mask8_t quote_escape =
         match_u8_keys(values, json_quote_escape_keys, 2, vl);
-    vuint8m4_t result = materialize_u8(structural, JSON_CLASS_STRUCTURAL, vl);
-    vuint8m4_t next = materialize_u8(whitespace, JSON_CLASS_WHITESPACE, vl);
-    result = __riscv_vor_vv_u8m4(result, next, vl);
+    rvv_u8_t result = materialize_u8(structural, JSON_CLASS_STRUCTURAL, vl);
+    rvv_u8_t next = materialize_u8(whitespace, JSON_CLASS_WHITESPACE, vl);
+    result = rvv_or_vv_u8(result, next, vl);
     next = materialize_u8(quote_escape, JSON_CLASS_QUOTE_OR_ESCAPE, vl);
-    result = __riscv_vor_vv_u8m4(result, next, vl);
-    __riscv_vse8_v_u8m4(output, result, vl);
+    result = rvv_or_vv_u8(result, next, vl);
+    rvv_store_u8(output, result, vl);
     input += vl;
     output += vl;
     count -= vl;

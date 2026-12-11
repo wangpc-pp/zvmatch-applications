@@ -4,12 +4,12 @@
 #include <stddef.h>
 #include <stdint.h>
 
-static const uint8_t tokenizer_ascii_keys[] = {
-    '\t', '\n', '\v', '\f', '\r', ' ', '!', '"', '#', '$', '%', '&', '\'',
-    '(',  ')',  '*',  '+',  ',',  '-', '.', '/', ':', ';', '<', '=', '>',
-    '?',  '@',  '[',  '\\', ']',  '^', '_', '`', '{', '|', '}', '~',
+enum { tokenizer_ascii_key_count = 38 };
+static const uint8_t tokenizer_ascii_keys[48] = {
+    '\t', '\n', '\v', '\f', '\r', ' ',  '!',  '"',  '#',  '$',  '%',  '&',
+    '\'', '(',  ')',  '*',  '+',  ',',  '-',  '.',  '/',  ':',  ';',  '<',
+    '=',  '>',  '?',  '@',  '[',  '\\', ']',  '^',  '_',  '`',  '{',  '|',
+    '}',  '~',  '\t', '\t', '\t', '\t', '\t', '\t', '\t', '\t', '\t', '\t',
 };
-static const size_t tokenizer_ascii_key_count =
-    sizeof(tokenizer_ascii_keys) / sizeof(tokenizer_ascii_keys[0]);
 
 #endif

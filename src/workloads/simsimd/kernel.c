@@ -5,34 +5,36 @@
 #endif
 
 #ifdef __riscv_vector
-#include <riscv_vector.h>
+#include "rvv_query.h"
 #ifdef __riscv_zvmatch
 #include "zvmatch_keys.h"
 #endif
 
 static size_t overlap_block(const uint16_t *a, size_t na, const uint16_t *b,
                             size_t nb) {
-  vuint16m1_t values = __riscv_vle16_v_u16m1(a, na);
-  vbool16_t matches;
+  rvv_u16_t values = rvv_load_u16(a, na);
+  rvv_mask16_t matches;
 #ifdef __riscv_zvmatch
 #ifdef ZVMATCH_VX_ONLY
-  matches = __riscv_vmmatch_vx_u16m1_b16(values, pack_halfword_keys(b, nb), na);
+  uintptr_t low = nb >= 4 ? load_halfword_keys(b) : pack_halfword_tail(b, nb);
+  matches = rvv_match_vx_u16(values, low, na);
   if (nb > 4) {
-    uintptr_t high = pack_halfword_keys(b + 4, nb - 4);
-    vbool16_t next = __riscv_vmmatch_vx_u16m1_b16(values, high, na);
-    matches = __riscv_vmor_mm_b16(matches, next, na);
+    uintptr_t high =
+        nb == 8 ? load_halfword_keys(b + 4) : pack_halfword_tail(b + 4, nb - 4);
+    rvv_mask16_t next = rvv_match_vx_u16(values, high, na);
+    matches = rvv_mask_or16(matches, next, na);
   }
 #else
   vuint16m1_t keys = load_u16_keyset(b, nb);
-  matches = __riscv_vmmatch_vs_u16m1_b16(values, keys, na);
+  matches = rvv_match_vs_u16(values, keys, na);
 #endif
 #else
-  vbool16_t misses = __riscv_vmsne_vx_u16m1_b16(values, b[0], na);
+  rvv_mask16_t misses = rvv_cmpne_vx_u16(values, b[0], na);
   for (size_t i = 1; i < nb; ++i)
-    misses = __riscv_vmsne_vx_u16m1_b16_mu(misses, misses, values, b[i], na);
-  matches = __riscv_vmnot_m_b16(misses, na);
+    misses = rvv_cmpne_vx_u16_mu(misses, misses, values, b[i], na);
+  matches = rvv_mask_not16(misses, na);
 #endif
-  return __riscv_vcpop_m_b16(matches, na);
+  return rvv_mask_pop16(matches, na);
 }
 #elif defined(ZVMATCH_SVE2)
 static size_t overlap_block(const uint16_t *a, size_t na, const uint16_t *b,

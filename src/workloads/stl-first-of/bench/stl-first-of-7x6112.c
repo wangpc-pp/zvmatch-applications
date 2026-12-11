@@ -2,10 +2,10 @@
 #include "fixture.h"
 #include "workloads.h"
 
-enum { ELEMENTS = 6112, KEY_COUNT = 7 };
+enum { ELEMENTS = 6112, KEY_COUNT = 7, KEY_STORAGE = 16 };
 
 static uint8_t input[ELEMENTS];
-static uint8_t keys[KEY_COUNT];
+static uint8_t keys[KEY_STORAGE];
 
 static void prepare(void) { fill_stl_bytes(input, ELEMENTS, keys, KEY_COUNT); }
 

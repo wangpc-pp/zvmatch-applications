@@ -17,8 +17,8 @@ enum { ELEMENTS_PER_BATCH = 1024 * 1024 };
 
 // Boundary lengths for short-input checks.
 static const size_t short_counts[] = {
-    0,  1,  3,  7,   8,   9,   15,  16,  17,  31,  32,  33,
-    63, 64, 65, 127, 128, 129, 255, 256, 257, 511, 512, 513,
+    0,  1,   3,   7,   8,   9,   15,  16,  17,  31,  32,   33,   63,   64,
+    65, 127, 128, 129, 255, 256, 257, 511, 512, 513, 1023, 1024, 1025,
 };
 
 #define BENCHMARK_CASES(CASE)                                                  \

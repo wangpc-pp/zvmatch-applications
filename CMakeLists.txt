@@ -60,11 +60,24 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
   add_variant(sve2 armv8.5-a+sve2 ZVMATCH_SVE2)
   target_compile_options(bench-scalar PRIVATE -fno-vectorize -fno-slp-vectorize)
 else()
-  add_variant(scalar rv64gc)
-  add_variant(rvv rv64gcv)
-  add_variant(zvmatch rv64gcv_zvmatch0p1)
-  add_variant(zvmatch-vx rv64gcv_zvmatch0p1 ZVMATCH_VX_ONLY)
-  add_variant(zvmatch-vs rv64gcv_zvmatch0p1 ZVMATCH_VS_ONLY)
+  add_variant(scalar rva23u64)
+  target_compile_options(
+    bench-scalar PRIVATE -U__riscv_vector -fno-vectorize -fno-slp-vectorize)
+  foreach(lmul IN ITEMS 1 2 4 8)
+    add_variant(rvv-lmul${lmul} rva23u64 ZVMATCH_QUERY_LMUL=${lmul})
+    add_variant(
+      zvmatch-lmul${lmul} rva23u64_zvmatch0p1
+      ZVMATCH_QUERY_LMUL=${lmul})
+    add_variant(
+      zvmatch-vx-lmul${lmul} rva23u64_zvmatch0p1
+      ZVMATCH_QUERY_LMUL=${lmul} ZVMATCH_VX_ONLY)
+    add_variant(
+      zvmatch-vs-lmul${lmul} rva23u64_zvmatch0p1
+      ZVMATCH_QUERY_LMUL=${lmul} ZVMATCH_VS_ONLY)
+  endforeach()
+  foreach(target IN LISTS bench_targets)
+    target_compile_options(${target} PRIVATE -mno-strict-align)
+  endforeach()
 endif()
 
 function(add_qemu_target target script)

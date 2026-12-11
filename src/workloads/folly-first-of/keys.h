@@ -3,6 +3,9 @@
 
 #include <stdint.h>
 
-static const uint8_t quote_escape_keys[2] = {'"', '\\'};
+static const uint8_t quote_escape_keys[16] = {
+    '"', '\\', '"', '"', '"', '"', '"', '"',
+    '"', '"',  '"', '"', '"', '"', '"', '"',
+};
 
 #endif

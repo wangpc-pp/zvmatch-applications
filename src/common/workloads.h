@@ -11,15 +11,20 @@ enum {
   JSON_CLASS_QUOTE_OR_ESCAPE = 4,
 };
 
+#define ZVMATCH_STRINGIFY_I(value) #value
+#define ZVMATCH_STRINGIFY(value) ZVMATCH_STRINGIFY_I(value)
+
 static inline const char *implementation_name(void) {
 #ifdef ZVMATCH_VX_ONLY
-  return "RVV + Zvmatch (.vx only)";
+  return "RVV + Zvmatch (.vx only), LMUL=" ZVMATCH_STRINGIFY(
+      ZVMATCH_QUERY_LMUL);
 #elif defined(ZVMATCH_VS_ONLY)
-  return "RVV + Zvmatch (.vs only)";
+  return "RVV + Zvmatch (.vs only), LMUL=" ZVMATCH_STRINGIFY(
+      ZVMATCH_QUERY_LMUL);
 #elif defined(__riscv_zvmatch)
-  return "RVV + Zvmatch";
+  return "RVV + Zvmatch, LMUL=" ZVMATCH_STRINGIFY(ZVMATCH_QUERY_LMUL);
 #elif defined(__riscv_vector)
-  return "RVV without Zvmatch";
+  return "RVV without Zvmatch, LMUL=" ZVMATCH_STRINGIFY(ZVMATCH_QUERY_LMUL);
 #elif defined(ZVMATCH_NEON)
   return "AArch64 NEON";
 #elif defined(ZVMATCH_SVE2)
@@ -45,14 +50,16 @@ void network_port_membership(const uint16_t *input, uint16_t *output,
                              size_t count);
 
 // Searches return count when the input has no qualifying element.
-// The STL kernels handle up to 16 byte keys or eight halfword keys.
+// The key storage is padded to 16 bytes so Zvmatch can load one full .vs block
+// or one or two .vx blocks. The STL kernels handle up to 16 byte keys or eight
+// halfword keys.
 size_t stl_find_first_u8(const uint8_t *input, size_t count,
                          const uint8_t *keys, size_t key_count);
 size_t stl_find_first_u16(const uint16_t *input, size_t count,
                           const uint16_t *keys, size_t key_count);
 size_t json_skip_whitespace(const uint8_t *input, size_t count);
 size_t json_find_quote_or_escape(const uint8_t *input, size_t count);
-bool arm_any_of_u8(const uint8_t *input, size_t count, const uint8_t keys[8]);
+bool arm_any_of_u8(const uint8_t *input, size_t count, const uint8_t keys[16]);
 
 // Convert up to 19 leading ASCII digits and report how many were consumed.
 uint64_t sonic_decimal(const uint8_t *input, size_t count, size_t *consumed);

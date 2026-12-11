@@ -7,7 +7,7 @@
 #include <string.h>
 
 #ifdef __riscv_vector
-#include <riscv_vector.h>
+#include "rvv_query.h"
 #ifdef __riscv_zvmatch
 #include "zvmatch_keys.h"
 #endif

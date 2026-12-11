@@ -5,7 +5,7 @@
 enum { ELEMENTS = 65536 };
 
 static uint8_t input[ELEMENTS];
-static uint8_t keys[8];
+static uint8_t keys[16];
 
 static void prepare(void) { fill_arm_search(input, ELEMENTS, keys, true); }
 

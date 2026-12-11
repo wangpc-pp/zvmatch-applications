@@ -2,7 +2,7 @@
 #include "fixture.h"
 #include "workloads.h"
 
-enum { ELEMENTS = 257 };
+enum { ELEMENTS = STANDARD_COUNT };
 
 static uint8_t input[ELEMENTS];
 

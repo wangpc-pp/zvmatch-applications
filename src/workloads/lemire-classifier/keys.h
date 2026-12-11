@@ -3,8 +3,13 @@
 
 #include <stdint.h>
 
-static const uint8_t structural_keys[8] = {'{', '}', '[', ']',
-                                           ',', ':', '{', '{'};
-static const uint8_t whitespace_keys[4] = {' ', '\t', '\r', '\n'};
+static const uint8_t structural_keys[16] = {
+    '{', '}', '[', ']', ',', ':', '{', '{',
+    '{', '{', '{', '{', '{', '{', '{', '{',
+};
+static const uint8_t whitespace_keys[16] = {
+    ' ', '\t', '\r', '\n', ' ', ' ', ' ', ' ',
+    ' ', ' ',  ' ',  ' ',  ' ', ' ', ' ', ' ',
+};
 
 #endif

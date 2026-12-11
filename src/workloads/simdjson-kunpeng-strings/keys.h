@@ -3,6 +3,13 @@
 
 #include <stdint.h>
 
-static const uint8_t quote_escape_keys[2] = {'"', '\\'};
+static const uint8_t quote_keys[16] = {
+    '"', '"', '"', '"', '"', '"', '"', '"',
+    '"', '"', '"', '"', '"', '"', '"', '"',
+};
+static const uint8_t backslash_keys[16] = {
+    '\\', '\\', '\\', '\\', '\\', '\\', '\\', '\\',
+    '\\', '\\', '\\', '\\', '\\', '\\', '\\', '\\',
+};
 
 #endif
